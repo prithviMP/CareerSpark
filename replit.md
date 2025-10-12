@@ -1,0 +1,119 @@
+# LinkedIn Growth AI Platform
+
+## Overview
+
+LinkedIn Growth AI is a full-stack web application that empowers professionals to create authentic LinkedIn content using AI-powered persona analysis. The platform analyzes successful LinkedIn creators' writing styles and generates content that matches their unique voice, tone, and engagement patterns. Users can create multiple AI personas, generate content variations, schedule posts, and track analytics - all within a clean, productivity-focused interface.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework & UI Library**
+- **React 18** with TypeScript for type-safe component development
+- **Vite** as the build tool and development server for fast HMR and optimized builds
+- **Wouter** for lightweight client-side routing (replacing heavier alternatives like React Router)
+- **TanStack Query (React Query)** for server state management, caching, and data synchronization
+
+**Design System**
+- **shadcn/ui** components built on Radix UI primitives for accessible, unstyled components
+- **Tailwind CSS** for utility-first styling with custom design tokens
+- **CSS Variables** for theming (light/dark mode support)
+- Design inspired by Linear, Notion, and Buffer for clean, content-focused layouts
+- Custom color palette with LinkedIn-inspired primary blue (215 95% 50%)
+
+**State Management Strategy**
+- Server state: TanStack Query with optimistic updates
+- UI state: React hooks (useState, useContext)
+- Theme state: Context API with localStorage persistence
+- No global state management library needed (keeping it simple)
+
+**Key UI Patterns**
+- Sidebar navigation with collapsible sections
+- Multi-step wizard flows for persona creation
+- Card-based layouts for content display
+- Toast notifications for user feedback
+- Dialog/modal overlays for focused interactions
+
+### Backend Architecture
+
+**Runtime & Framework**
+- **Node.js** with Express.js for the API server
+- **TypeScript** throughout for type safety across frontend and backend
+- **tsx** for development-time TypeScript execution
+
+**API Design**
+- RESTful API endpoints following resource-based conventions
+- JSON request/response format
+- Error handling middleware for consistent error responses
+- Request logging middleware for observability
+
+**Core Modules**
+- **Authentication**: User session management (prepared for LinkedIn OAuth integration)
+- **Personas Module**: CRUD operations for AI writing personas
+- **Content Module**: Post generation and management
+- **Scheduling Module**: Post scheduling logic (prepared for future automation)
+- **Analytics Module**: Engagement metrics tracking
+
+**AI Integration - Mastra Framework**
+- **Mastra Core** as the AI orchestration layer
+- **Agent-based architecture** with specialized agents:
+  - `PersonaAnalyzerAgent`: Analyzes LinkedIn posts to extract writing style characteristics
+  - `ContentGeneratorAgent`: Generates content matching persona styles
+- **Tool system** for modular AI capabilities:
+  - `styleAnalyzerTool`: Extracts tone, structure, vocabulary patterns
+  - `contentValidatorTool`: Validates posts against LinkedIn best practices
+- **OpenAI GPT-4o-mini** as the primary language model
+- Prompt engineering for authentic voice replication
+
+### Data Storage
+
+**Database**
+- **PostgreSQL** via Neon serverless for production scalability
+- **Drizzle ORM** for type-safe database queries and migrations
+- WebSocket support via `ws` package for Neon's serverless architecture
+
+**Schema Design**
+- `users`: Authentication and user profiles
+- `personas`: AI persona definitions with writing style JSON
+- `posts`: Generated content with status tracking and variations
+- `analytics`: Engagement metrics per post
+
+**Data Patterns**
+- JSONB columns for flexible, schema-less data (writing styles, post variations)
+- Foreign key relationships with cascade deletes
+- Timestamp tracking for all entities
+- Status enums for workflow states (draft → scheduled → published)
+
+### External Dependencies
+
+**AI Services**
+- **OpenAI API**: GPT-4o-mini for natural language processing and content generation
+- **Mastra AI Framework**: Agent orchestration and tool management
+
+**Database & Storage**
+- **Neon Database**: Serverless PostgreSQL hosting
+- **Drizzle Kit**: Database migrations and schema management
+
+**Authentication (Prepared)**
+- LinkedIn OAuth2 integration (architecture in place, implementation pending)
+
+**UI Component Libraries**
+- **Radix UI**: 20+ primitive components (Dialog, Dropdown, Tabs, etc.)
+- **Lucide React**: Icon library
+- **cmdk**: Command palette component
+- **react-day-picker**: Calendar/date picker
+- **recharts**: Data visualization for analytics
+
+**Development Tools**
+- **Replit-specific plugins**: Runtime error overlay, cartographer, dev banner
+- **PostCSS & Autoprefixer**: CSS processing
+- **esbuild**: Production bundling for server code
+
+**Deployment Targets**
+- Frontend: Designed for Vercel/Netlify deployment
+- Backend: Configured for Railway or AWS ECS
+- Database: Neon serverless PostgreSQL
