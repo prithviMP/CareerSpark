@@ -1,39 +1,135 @@
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Sparkles, Copy, RefreshCw } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Sparkles, Copy, RefreshCw, Check } from "lucide-react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 
 interface ContentGeneratorProps {
   personas?: Array<{ id: string; name: string }>;
-  onGenerate?: (topic: string, personaId: string) => void;
 }
 
-export function ContentGenerator({ personas = [], onGenerate }: ContentGeneratorProps) {
+export function ContentGenerator({ personas = [] }: ContentGeneratorProps) {
   const [topic, setTopic] = useState("");
   const [selectedPersona, setSelectedPersona] = useState("");
-  const [isGenerating, setIsGenerating] = useState(false);
   const [variations, setVariations] = useState<string[]>([]);
+  const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const { toast } = useToast();
+
+  // Generate content mutation
+  const generateMutation = useMutation({
+    mutationFn: async ({ personaId, topic }: { personaId: string; topic: string }) => {
+      const res = await apiRequest("POST", "/api/generate", {
+        personaId,
+        topic,
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.variations && Array.isArray(data.variations)) {
+        setVariations(data.variations);
+        toast({
+          title: "Content generated!",
+          description: `Created ${data.variations.length} variations`,
+        });
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to generate content",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Save as draft mutation
+  const saveDraftMutation = useMutation({
+    mutationFn: async ({ content, index }: { content: string; index: number }) => {
+      const res = await apiRequest("POST", "/api/posts", {
+        personaId: selectedPersona,
+        content,
+        topic,
+        variations: variations,
+        status: 'draft',
+      });
+      return { data: await res.json(), index };
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
+      toast({
+        title: "Draft saved",
+        description: "Your post has been saved as a draft",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to save draft",
+        variant: "destructive",
+      });
+    },
+  });
 
   const handleGenerate = () => {
     if (!topic || !selectedPersona) return;
-    
-    setIsGenerating(true);
-    //todo: remove mock functionality
-    setTimeout(() => {
-      setVariations([
-        `The future of AI isn't just about technology—it's about ${topic}. Here are my top 3 insights... 🚀`,
-        `I've been thinking a lot about ${topic} lately. The key to success is understanding that innovation starts with asking the right questions.`,
-        `Hot take: ${topic} is going to completely transform how we work in the next 5 years. Here's why you should care...`
-      ]);
-      setIsGenerating(false);
-    }, 1500);
-    
-    onGenerate?.(topic, selectedPersona);
+    generateMutation.mutate({ personaId: selectedPersona, topic });
+  };
+
+  const handleCopy = async (content: string, index: number) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedIndex(index);
+      setTimeout(() => setCopiedIndex(null), 2000);
+      toast({
+        title: "Copied!",
+        description: "Content copied to clipboard",
+      });
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to copy to clipboard",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleSaveDraft = (content: string, index: number) => {
+    saveDraftMutation.mutate({ content, index });
+  };
+
+  const handlePublish = async (content: string, index: number) => {
+    // First save as draft, then publish
+    try {
+      const res = await apiRequest("POST", "/api/posts", {
+        personaId: selectedPersona,
+        content,
+        topic,
+        variations: variations,
+        status: 'draft',
+      });
+      const post = await res.json();
+      
+      // Now publish it
+      await apiRequest("POST", `/api/posts/${post.id}/publish`);
+      
+      queryClient.invalidateQueries({ queryKey: ["/api/posts"] });
+      toast({
+        title: "Published!",
+        description: "Your post has been published successfully",
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to publish post",
+        variant: "destructive",
+      });
+    }
   };
 
   return (
@@ -74,10 +170,10 @@ export function ContentGenerator({ personas = [], onGenerate }: ContentGenerator
           <Button 
             className="w-full" 
             onClick={handleGenerate}
-            disabled={!topic || !selectedPersona || isGenerating}
+            disabled={!topic || !selectedPersona || generateMutation.isPending}
             data-testid="button-generate"
           >
-            {isGenerating ? (
+            {generateMutation.isPending ? (
               <>
                 <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
                 Generating...
@@ -118,15 +214,39 @@ export function ContentGenerator({ personas = [], onGenerate }: ContentGenerator
                   <div className="bg-muted/50 rounded-lg p-4 min-h-32 whitespace-pre-wrap" data-testid={`text-variation-${index}`}>
                     {content}
                   </div>
-                  <div className="flex gap-2">
-                    <Button variant="outline" size="sm" data-testid={`button-copy-${index}`}>
-                      <Copy className="h-4 w-4 mr-2" />
-                      Copy
+                  <div className="flex gap-2 flex-wrap">
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => handleCopy(content, index)}
+                      data-testid={`button-copy-${index}`}
+                    >
+                      {copiedIndex === index ? (
+                        <>
+                          <Check className="h-4 w-4 mr-2" />
+                          Copied!
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-4 w-4 mr-2" />
+                          Copy
+                        </>
+                      )}
                     </Button>
-                    <Button variant="outline" size="sm" data-testid={`button-edit-${index}`}>
-                      Edit & Save
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => handleSaveDraft(content, index)}
+                      disabled={saveDraftMutation.isPending}
+                      data-testid={`button-save-draft-${index}`}
+                    >
+                      Save as Draft
                     </Button>
-                    <Button size="sm" data-testid={`button-publish-${index}`}>
+                    <Button 
+                      size="sm"
+                      onClick={() => handlePublish(content, index)}
+                      data-testid={`button-publish-${index}`}
+                    >
                       Publish Now
                     </Button>
                   </div>

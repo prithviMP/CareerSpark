@@ -1,120 +1,189 @@
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatCard } from "@/components/stat-card";
-import { TrendingUp, Eye, Heart, MessageCircle, Share2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { TrendingUp, Eye, ThumbsUp, MessageCircle, Share2 } from "lucide-react";
+import { 
+  LineChart, 
+  Line, 
+  BarChart, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  ResponsiveContainer 
+} from 'recharts';
+
+interface AnalyticsData {
+  totals: {
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+  };
+  avgEngagement: string;
+  postCount: number;
+  analytics: Array<{
+    id: string;
+    postId: string;
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+    engagementRate: number;
+  }>;
+}
 
 export default function Analytics() {
-  //todo: remove mock functionality
-  const topPosts = [
-    {
-      id: '1',
-      content: 'The future of AI isn\'t just about technology—it\'s about how we integrate it...',
-      impressions: 5420,
-      reactions: 342,
-      comments: 28,
-      shares: 15,
-    },
-    {
-      id: '2',
-      content: 'Just wrapped up an amazing product launch! The biggest lesson? Ship fast...',
-      impressions: 3890,
-      reactions: 256,
-      comments: 19,
-      shares: 8,
-    },
-    {
-      id: '3',
-      content: 'Hot take: Remote work is here to stay, but the companies that win...',
-      impressions: 2760,
-      reactions: 187,
-      comments: 12,
-      shares: 6,
-    },
+  // Fetch analytics data
+  const { data: analyticsData, isLoading } = useQuery<AnalyticsData>({
+    queryKey: ["/api/analytics"],
+  });
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-3xl font-bold" data-testid="text-analytics-title">Analytics</h1>
+          <p className="text-muted-foreground">Loading analytics...</p>
+        </div>
+      </div>
+    );
+  }
+
+  const totals = analyticsData?.totals || { views: 0, likes: 0, comments: 0, shares: 0 };
+  const avgEngagement = analyticsData?.avgEngagement || '0.0';
+  const postCount = analyticsData?.postCount || 0;
+
+  // Prepare chart data
+  const engagementData = analyticsData?.analytics.slice(0, 7).map((item, index) => ({
+    name: `Post ${index + 1}`,
+    engagement: item.engagementRate / 100,
+    views: item.views,
+    likes: item.likes,
+  })) || [];
+
+  const statsData = [
+    { name: 'Views', value: totals.views, icon: Eye, color: 'text-blue-600' },
+    { name: 'Likes', value: totals.likes, icon: ThumbsUp, color: 'text-green-600' },
+    { name: 'Comments', value: totals.comments, icon: MessageCircle, color: 'text-purple-600' },
+    { name: 'Shares', value: totals.shares, icon: Share2, color: 'text-orange-600' },
   ];
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-bold" data-testid="text-analytics-title">Analytics</h1>
-        <p className="text-muted-foreground">Track your content performance</p>
+        <p className="text-muted-foreground">Track your LinkedIn performance</p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Impressions"
-          value="24.5K"
-          description="Last 30 days"
-          icon={Eye}
-          trend={{ value: 18, isPositive: true }}
-        />
-        <StatCard
-          title="Reactions"
-          value="1.2K"
-          description="Total engagement"
-          icon={Heart}
-          trend={{ value: 12, isPositive: true }}
-        />
-        <StatCard
-          title="Comments"
-          value="186"
-          description="Active discussions"
-          icon={MessageCircle}
-          trend={{ value: 8, isPositive: true }}
-        />
-        <StatCard
-          title="Shares"
-          value="94"
-          description="Content reach"
-          icon={Share2}
-          trend={{ value: 15, isPositive: true }}
-        />
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Top Performing Posts</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {topPosts.map((post, index) => (
-              <div
-                key={post.id}
-                className="flex items-start gap-4 p-4 rounded-lg border hover-elevate"
-                data-testid={`card-top-post-${post.id}`}
-              >
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary font-semibold text-sm">
-                  #{index + 1}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm line-clamp-2 mb-3">{post.content}</p>
-                  <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                      <Eye className="h-3 w-3" />
-                      <span>{post.impressions.toLocaleString()} views</span>
+      {postCount === 0 ? (
+        <div className="text-center py-16">
+          <img 
+            src="/attached_assets/stock_images/abstract_line_art_il_b0cb0caa.jpg" 
+            alt="No analytics" 
+            className="h-48 w-48 mx-auto mb-6 object-contain opacity-70"
+          />
+          <h3 className="text-lg font-semibold mb-2">No analytics yet</h3>
+          <p className="text-muted-foreground">Publish posts to see analytics data</p>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {statsData.map((stat) => {
+              const Icon = stat.icon;
+              return (
+                <Card key={stat.name}>
+                  <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">{stat.name}</CardTitle>
+                    <Icon className={`h-4 w-4 ${stat.color}`} />
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-2xl font-bold" data-testid={`stat-${stat.name.toLowerCase()}`}>
+                      {stat.value.toLocaleString()}
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Heart className="h-3 w-3" />
-                      <span>{post.reactions} reactions</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <MessageCircle className="h-3 w-3" />
-                      <span>{post.comments} comments</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <Share2 className="h-3 w-3" />
-                      <span>{post.shares} shares</span>
-                    </div>
-                  </div>
-                </div>
-                <Badge variant="outline" className="bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20">
-                  <TrendingUp className="h-3 w-3 mr-1" />
-                  High
-                </Badge>
-              </div>
-            ))}
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Total {stat.name.toLowerCase()}
+                    </p>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
-        </CardContent>
-      </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Engagement Rate</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold mb-1" data-testid="text-avg-engagement">
+                {avgEngagement}%
+              </div>
+              <p className="text-sm text-muted-foreground mb-6">Average engagement across all posts</p>
+              
+              {engagementData.length > 0 && (
+                <ResponsiveContainer width="100%" height={300}>
+                  <LineChart data={engagementData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="name" />
+                    <YAxis />
+                    <Tooltip />
+                    <Line 
+                      type="monotone" 
+                      dataKey="engagement" 
+                      stroke="hsl(var(--primary))" 
+                      strokeWidth={2}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              )}
+            </CardContent>
+          </Card>
+
+          <div className="grid gap-6 md:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <CardTitle>Top Performing Posts</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {engagementData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={engagementData.slice(0, 5)}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" />
+                      <YAxis />
+                      <Tooltip />
+                      <Bar dataKey="likes" fill="hsl(var(--primary))" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className="text-center text-muted-foreground py-8">No data available</p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Post Reach</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {engagementData.length > 0 ? (
+                  <ResponsiveContainer width="100%" height={300}>
+                    <BarChart data={engagementData.slice(0, 5)}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" />
+                      <YAxis />
+                      <Tooltip />
+                      <Bar dataKey="views" fill="hsl(var(--chart-1))" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className="text-center text-muted-foreground py-8">No data available</p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -1,58 +1,59 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { PersonaCard } from "@/components/persona-card";
+import { PersonaCreationWizard } from "@/components/persona-creation-wizard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Plus, Search } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import type { Persona } from "@shared/schema";
 
 export default function Personas() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [linkedinUrl, setLinkedinUrl] = useState("");
-  const [personaName, setPersonaName] = useState("");
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isWizardOpen, setIsWizardOpen] = useState(false);
+  const { toast } = useToast();
 
-  //todo: remove mock functionality
-  const mockPersonas = [
-    {
-      id: '1',
-      name: 'Dan Cook',
-      description: 'LinkedIn thought leader in AI and product management. Known for data-driven insights and engaging storytelling.',
-      postsAnalyzed: 42,
-      status: 'ready' as const,
-      sampleText: 'The future of AI isn\'t just about technology—it\'s about how we integrate it into our daily workflows to create meaningful impact.'
-    },
-    {
-      id: '2',
-      name: 'Sarah Chen',
-      description: 'Product leadership expert focusing on team building and innovation strategies.',
-      postsAnalyzed: 35,
-      status: 'ready' as const,
-      sampleText: 'Building great products starts with building great teams. Here\'s what I learned leading product at three startups...'
-    },
-    {
-      id: '3',
-      name: 'Marcus Johnson',
-      description: 'Business consultant specializing in digital transformation and growth strategies.',
-      postsAnalyzed: 28,
-      status: 'analyzing' as const,
-      sampleText: 'Digital transformation isn\'t about technology alone—it\'s about changing mindsets and workflows.'
-    },
-  ];
+  // Fetch personas
+  const { data: personas = [], isLoading } = useQuery<Persona[]>({
+    queryKey: ["/api/personas"],
+  });
 
-  const handleCreatePersona = () => {
-    console.log('Creating persona:', { linkedinUrl, personaName });
-    setIsDialogOpen(false);
-    setLinkedinUrl("");
-    setPersonaName("");
+  // Delete persona mutation
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/personas/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/personas"] });
+      toast({
+        title: "Persona deleted",
+        description: "The persona has been removed successfully",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to delete persona",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Filter personas based on search
+  const filteredPersonas = personas.filter(persona =>
+    persona.name.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const handleUsePersona = (id: string) => {
+    // Navigate to generate page with persona pre-selected
+    window.location.href = `/generate?persona=${id}`;
+  };
+
+  const handleDeletePersona = (id: string) => {
+    if (confirm("Are you sure you want to delete this persona?")) {
+      deleteMutation.mutate(id);
+    }
   };
 
   return (
@@ -63,53 +64,10 @@ export default function Personas() {
           <p className="text-muted-foreground">Manage your AI writing personas</p>
         </div>
         
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-create-persona">
-              <Plus className="h-4 w-4 mr-2" />
-              Create Persona
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Create New Persona</DialogTitle>
-              <DialogDescription>
-                Enter a LinkedIn profile URL to analyze their writing style
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="persona-name">Persona Name</Label>
-                <Input
-                  id="persona-name"
-                  placeholder="e.g., Dan Cook"
-                  value={personaName}
-                  onChange={(e) => setPersonaName(e.target.value)}
-                  data-testid="input-persona-name"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="linkedin-url">LinkedIn Profile URL</Label>
-                <Input
-                  id="linkedin-url"
-                  placeholder="https://linkedin.com/in/..."
-                  value={linkedinUrl}
-                  onChange={(e) => setLinkedinUrl(e.target.value)}
-                  data-testid="input-linkedin-url"
-                />
-              </div>
-            </div>
-            <DialogFooter>
-              <Button 
-                onClick={handleCreatePersona}
-                disabled={!linkedinUrl || !personaName}
-                data-testid="button-analyze"
-              >
-                Analyze Profile
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <Button onClick={() => setIsWizardOpen(true)} data-testid="button-create-persona">
+          <Plus className="h-4 w-4 mr-2" />
+          Create Persona
+        </Button>
       </div>
 
       <div className="relative">
@@ -123,32 +81,61 @@ export default function Personas() {
         />
       </div>
 
-      {mockPersonas.length === 0 ? (
+      {isLoading ? (
+        <div className="text-center py-16">
+          <p className="text-muted-foreground">Loading personas...</p>
+        </div>
+      ) : filteredPersonas.length === 0 ? (
         <div className="text-center py-16">
           <img 
             src="/attached_assets/stock_images/minimalist_line_art__6c6f94c4.jpg" 
             alt="Get started" 
             className="h-48 w-48 mx-auto mb-6 object-contain opacity-70"
           />
-          <h3 className="text-lg font-semibold mb-2">No personas yet</h3>
-          <p className="text-muted-foreground mb-6">Create your first AI persona to start generating content</p>
-          <Button onClick={() => setIsDialogOpen(true)} data-testid="button-get-started">
-            <Plus className="h-4 w-4 mr-2" />
-            Create Your First Persona
-          </Button>
+          <h3 className="text-lg font-semibold mb-2">
+            {searchQuery ? 'No personas found' : 'No personas yet'}
+          </h3>
+          <p className="text-muted-foreground mb-6">
+            {searchQuery 
+              ? 'Try adjusting your search terms' 
+              : 'Create your first AI persona to start generating content'}
+          </p>
+          {!searchQuery && (
+            <Button onClick={() => setIsWizardOpen(true)} data-testid="button-get-started">
+              <Plus className="h-4 w-4 mr-2" />
+              Create Your First Persona
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {mockPersonas.map((persona) => (
+          {filteredPersonas.map((persona) => (
             <PersonaCard
               key={persona.id}
-              {...persona}
-              onUse={(id) => console.log('Use persona', id)}
-              onDelete={(id) => console.log('Delete persona', id)}
+              id={persona.id}
+              name={persona.name}
+              description={persona.linkedinProfileUrl || 'Manual persona'}
+              postsAnalyzed={Array.isArray(persona.samplePosts) ? persona.samplePosts.length : 0}
+              status={persona.status as 'ready' | 'analyzing' | 'failed'}
+              sampleText={
+                typeof persona.writingStyle === 'object' && persona.writingStyle !== null
+                  ? JSON.stringify(persona.writingStyle).substring(0, 150) + '...'
+                  : 'AI writing style analysis'
+              }
+              onUse={handleUsePersona}
+              onDelete={handleDeletePersona}
             />
           ))}
         </div>
       )}
+
+      <PersonaCreationWizard
+        open={isWizardOpen}
+        onOpenChange={setIsWizardOpen}
+        onComplete={() => {
+          queryClient.invalidateQueries({ queryKey: ["/api/personas"] });
+        }}
+      />
     </div>
   );
 }
