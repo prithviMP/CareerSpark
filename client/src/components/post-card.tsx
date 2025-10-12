@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Calendar, Edit, Trash2, Send } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ScheduleDialog } from "@/components/schedule-dialog";
 
 interface PostCardProps {
   id: string;
@@ -14,6 +16,7 @@ interface PostCardProps {
   onEdit?: (id: string) => void;
   onDelete?: (id: string) => void;
   onPublish?: (id: string) => void;
+  onSchedule?: (id: string, date: Date, time: string) => void;
 }
 
 const statusConfig = {
@@ -32,8 +35,10 @@ export function PostCard({
   publishedAt,
   onEdit,
   onDelete,
-  onPublish
+  onPublish,
+  onSchedule
 }: PostCardProps) {
+  const [showScheduleDialog, setShowScheduleDialog] = useState(false);
   const statusInfo = statusConfig[status];
   const initials = personaName?.split(' ').map(n => n[0]).join('').toUpperCase() || 'ME';
 
@@ -83,6 +88,15 @@ export function PostCard({
             <Button 
               size="sm" 
               variant="outline"
+              onClick={() => setShowScheduleDialog(true)}
+              data-testid={`button-schedule-${id}`}
+            >
+              <Calendar className="h-4 w-4 mr-2" />
+              Schedule
+            </Button>
+            <Button 
+              size="sm" 
+              variant="outline"
               onClick={() => onEdit?.(id)}
               data-testid={`button-edit-${id}`}
             >
@@ -95,7 +109,7 @@ export function PostCard({
           <Button 
             size="sm" 
             variant="outline"
-            onClick={() => onEdit?.(id)}
+            onClick={() => setShowScheduleDialog(true)}
             data-testid={`button-edit-${id}`}
           >
             <Edit className="h-4 w-4 mr-2" />
@@ -111,6 +125,15 @@ export function PostCard({
           <Trash2 className="h-4 w-4" />
         </Button>
       </CardFooter>
+
+      <ScheduleDialog
+        open={showScheduleDialog}
+        onOpenChange={setShowScheduleDialog}
+        onSchedule={(date, time) => {
+          onSchedule?.(id, date, time);
+          console.log('Scheduled for', date, time);
+        }}
+      />
     </Card>
   );
 }

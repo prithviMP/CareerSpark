@@ -13,6 +13,7 @@ import Personas from "@/pages/personas";
 import Generate from "@/pages/generate";
 import Posts from "@/pages/posts";
 import Analytics from "@/pages/analytics";
+import Settings from "@/pages/settings";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -24,6 +25,7 @@ function Router() {
       <Route path="/generate" component={Generate} />
       <Route path="/posts" component={Posts} />
       <Route path="/analytics" component={Analytics} />
+      <Route path="/settings" component={Settings} />
       <Route component={NotFound} />
     </Switch>
   );

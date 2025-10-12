@@ -1,10 +1,27 @@
+import { useState, useEffect } from "react";
 import { TrendingUp, Users, Calendar, BarChart3 } from "lucide-react";
 import { StatCard } from "@/components/stat-card";
 import { PostCard } from "@/components/post-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { OnboardingTour } from "@/components/onboarding-tour";
+import { useLocation } from "wouter";
 
 export default function Dashboard() {
+  const [, setLocation] = useLocation();
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
+  useEffect(() => {
+    // Show onboarding for first-time users
+    const hasSeenOnboarding = localStorage.getItem('hasSeenOnboarding');
+    if (!hasSeenOnboarding) {
+      setShowOnboarding(true);
+    }
+  }, []);
+
+  const handleOnboardingComplete = () => {
+    localStorage.setItem('hasSeenOnboarding', 'true');
+  };
   //todo: remove mock functionality
   const mockPosts = [
     {
@@ -82,21 +99,42 @@ export default function Dashboard() {
             <CardTitle>Quick Actions</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <Button className="w-full justify-start" variant="outline" data-testid="button-create-persona">
+            <Button 
+              className="w-full justify-start" 
+              variant="outline" 
+              onClick={() => setLocation('/personas')}
+              data-testid="button-create-persona"
+            >
               <Users className="h-4 w-4 mr-2" />
               Create New Persona
             </Button>
-            <Button className="w-full justify-start" variant="outline" data-testid="button-generate-content">
+            <Button 
+              className="w-full justify-start" 
+              variant="outline"
+              onClick={() => setLocation('/generate')}
+              data-testid="button-generate-content"
+            >
               <TrendingUp className="h-4 w-4 mr-2" />
               Generate Content
             </Button>
-            <Button className="w-full justify-start" variant="outline" data-testid="button-view-analytics">
+            <Button 
+              className="w-full justify-start" 
+              variant="outline"
+              onClick={() => setLocation('/analytics')}
+              data-testid="button-view-analytics"
+            >
               <BarChart3 className="h-4 w-4 mr-2" />
               View Analytics
             </Button>
           </CardContent>
         </Card>
       </div>
+
+      <OnboardingTour
+        open={showOnboarding}
+        onOpenChange={setShowOnboarding}
+        onComplete={handleOnboardingComplete}
+      />
     </div>
   );
 }
