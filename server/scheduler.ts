@@ -88,10 +88,13 @@ export async function checkScheduledPosts() {
         }
 
         // Publish to LinkedIn
+        const memberUrn = `urn:li:person:${user.linkedinId}`;
         const result = await publishToLinkedIn(
           user.linkedinAccessToken!,
-          user.linkedinId!,
-          post.content
+          {
+            author: memberUrn,
+            commentary: post.content,
+          }
         );
 
         // Update post status

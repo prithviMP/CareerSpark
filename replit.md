@@ -52,11 +52,12 @@ Preferred communication style: Simple, everyday language.
 - Request logging middleware for observability
 
 **Core Modules**
-- **Authentication**: User session management (prepared for LinkedIn OAuth integration)
+- **Authentication**: User session management with LinkedIn OAuth 2.0 integration
 - **Personas Module**: CRUD operations for AI writing personas
 - **Content Module**: Post generation and management
-- **Scheduling Module**: Post scheduling logic (prepared for future automation)
+- **Scheduling Module**: Automated post scheduling with background job processor
 - **Analytics Module**: Engagement metrics tracking
+- **LinkedIn Integration**: OAuth flow, token management, and Posts API integration
 
 **AI Integration - Mastra Framework**
 - **Mastra Core** as the AI orchestration layer
@@ -77,10 +78,10 @@ Preferred communication style: Simple, everyday language.
 - WebSocket support via `ws` package for Neon's serverless architecture
 
 **Schema Design**
-- `users`: Authentication and user profiles
+- `users`: Authentication, user profiles, and LinkedIn OAuth credentials (linkedinId, access/refresh tokens, token expiry)
 - `personas`: AI persona definitions with writing style JSON
-- `posts`: Generated content with status tracking and variations
-- `analytics`: Engagement metrics per post
+- `posts`: Generated content with status tracking (draft/scheduled/published/failed), variations, and LinkedIn post IDs
+- `analytics`: Engagement metrics per post (views, likes, comments, shares, engagement rate)
 
 **Data Patterns**
 - JSONB columns for flexible, schema-less data (writing styles, post variations)
@@ -98,8 +99,12 @@ Preferred communication style: Simple, everyday language.
 - **Neon Database**: Serverless PostgreSQL hosting
 - **Drizzle Kit**: Database migrations and schema management
 
-**Authentication (Prepared)**
-- LinkedIn OAuth2 integration (architecture in place, implementation pending)
+**Authentication & LinkedIn Integration**
+- **LinkedIn OAuth 2.0**: Full OAuth flow with OpenID Connect
+- **Security**: Cryptographically secure state validation (crypto.randomBytes), server-side state storage with 10-minute TTL
+- **Token Management**: Automatic token refresh with 60-day expiry, stale token cleanup
+- **Publishing API**: LinkedIn Posts API v2 integration for immediate and scheduled publishing
+- **Scopes**: openid, profile, email, w_member_social (post creation permissions)
 
 **UI Component Libraries**
 - **Radix UI**: 20+ primitive components (Dialog, Dropdown, Tabs, etc.)
@@ -117,3 +122,32 @@ Preferred communication style: Simple, everyday language.
 - Frontend: Designed for Vercel/Netlify deployment
 - Backend: Configured for Railway or AWS ECS
 - Database: Neon serverless PostgreSQL
+
+## Recent Changes (October 2025)
+
+### LinkedIn OAuth Integration (Completed)
+- **OAuth Flow**: Implemented secure LinkedIn OAuth 2.0 with OpenID Connect
+- **State Validation**: Server-side state storage using crypto.randomBytes (cryptographically secure)
+- **Token Management**: Automatic refresh with 60-day expiry, proper error handling and cleanup
+- **Connection UI**: LinkedInConnect component with status checking and reconnect functionality
+- **Security**: CSRF protection via state verification, stale token cleanup on refresh failures
+
+### Post Scheduling System (Completed)
+- **Background Scheduler**: In-memory job processor checking every minute for due posts
+- **Token Refresh**: Automatic token refresh in scheduler before publishing
+- **Smart Publishing**: Validates LinkedIn connection, refreshes expired tokens, handles failures gracefully
+- **Schedule API**: Enhanced publish endpoint to accept optional scheduledFor parameter
+- **UI Components**: Date/time picker with recommended posting times (7am, 9am, 12pm, 5pm)
+- **Status Management**: Posts flow through draft → scheduled → published/failed states
+
+### Architecture Notes
+- Currently using simplified "demo_user" approach for MVP
+- In production, will implement full multi-user authentication and per-user token storage
+- In-memory scheduler suitable for MVP; production would use Bull/Agenda with Redis
+- LinkedIn API doesn't support native scheduling; scheduler calls API at scheduled time
+
+### Security Improvements
+- OAuth state uses crypto.randomBytes(32) instead of Math.random()
+- Server-side state verification with 10-minute TTL and single-use consumption
+- Stale token cleanup on refresh failures
+- Proper error handling throughout OAuth and publishing flows
