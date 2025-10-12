@@ -332,6 +332,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Post not found" });
       }
 
+      const { scheduledFor } = req.body;
+
       // Get user with LinkedIn credentials
       const user = await storage.getUserByUsername('demo_user');
       
@@ -342,6 +344,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
+      // If scheduledFor is provided, schedule the post
+      if (scheduledFor) {
+        const scheduledDate = new Date(scheduledFor);
+        
+        // Validate that scheduled time is in the future
+        if (scheduledDate <= new Date()) {
+          return res.status(400).json({ 
+            error: "Scheduled time must be in the future" 
+          });
+        }
+
+        const updated = await storage.updatePost(req.params.id, {
+          scheduledFor: scheduledDate,
+          status: 'scheduled',
+        });
+
+        return res.json(updated);
+      }
+
+      // Otherwise, publish immediately
       // Check if token needs refresh
       if (shouldRefreshToken(user.linkedinTokenExpiry)) {
         if (user.linkedinRefreshToken) {
