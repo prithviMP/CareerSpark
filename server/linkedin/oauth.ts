@@ -59,19 +59,41 @@ export async function getLinkedInProfile(accessToken: string): Promise<{
   name: string;
   email: string;
   picture?: string;
+  headline?: string;
 }> {
-  const response = await fetch('https://api.linkedin.com/v2/userinfo', {
+  // Get basic profile from userinfo
+  const userinfoResponse = await fetch('https://api.linkedin.com/v2/userinfo', {
     headers: {
       'Authorization': `Bearer ${accessToken}`,
     },
   });
 
-  if (!response.ok) {
-    const error = await response.text();
-    throw new Error(`Failed to get LinkedIn profile: ${error}`);
+  if (!userinfoResponse.ok) {
+    const error = await userinfoResponse.text();
+    throw new Error(`Failed to get LinkedIn userinfo: ${error}`);
   }
 
-  return response.json();
+  const userinfo = await userinfoResponse.json();
+
+  // Get detailed profile with headline using projection
+  const profileResponse = await fetch('https://api.linkedin.com/v2/me?projection=(localizedHeadline)', {
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+      'LinkedIn-Version': '202405',
+    },
+  });
+
+  let headline = undefined;
+  if (profileResponse.ok) {
+    const profile = await profileResponse.json();
+    // LinkedIn returns localizedHeadline as a string
+    headline = profile.localizedHeadline;
+  }
+
+  return {
+    ...userinfo,
+    headline,
+  };
 }
 
 // Refresh access token (LinkedIn tokens expire in 60 days)

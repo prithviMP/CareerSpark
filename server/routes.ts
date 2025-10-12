@@ -61,6 +61,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       await storage.updateUser(user.id, {
         linkedinId: profile.sub,
+        linkedinName: profile.name,
+        linkedinEmail: profile.email,
+        linkedinPicture: profile.picture || null,
+        linkedinHeadline: profile.headline || null,
         linkedinAccessToken: tokenData.access_token,
         linkedinRefreshToken: tokenData.refresh_token || null,
         linkedinTokenExpiry: tokenExpiry,
@@ -72,6 +76,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         profile: {
           name: profile.name,
           email: profile.email,
+          picture: profile.picture,
+          headline: profile.headline,
         }
       });
     } catch (error: any) {
@@ -147,6 +153,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ 
         connected,
         needsReconnect: false 
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/user/profile", async (req, res) => {
+    try {
+      const user = await storage.getUserByUsername('demo_user');
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      res.json({
+        name: user.linkedinName || 'Your Name',
+        headline: user.linkedinHeadline || 'Professional Title',
+        picture: user.linkedinPicture || null,
+        email: user.linkedinEmail || null,
       });
     } catch (error: any) {
       res.status(500).json({ error: error.message });

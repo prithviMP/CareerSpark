@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Calendar, Edit, Trash2, Send } from "lucide-react";
+import { Calendar, Edit, Trash2, Send, Eye, EyeOff } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScheduleDialog } from "@/components/schedule-dialog";
+import { LinkedInPreview } from "@/components/linkedin-preview";
 
 interface PostCardProps {
   id: string;
@@ -39,6 +40,7 @@ export function PostCard({
   onSchedule
 }: PostCardProps) {
   const [showScheduleDialog, setShowScheduleDialog] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
   const statusInfo = statusConfig[status];
   const initials = personaName?.split(' ').map(n => n[0]).join('').toUpperCase() || 'ME';
 
@@ -53,25 +55,51 @@ export function PostCard({
             <span className="text-sm text-muted-foreground">{personaName} style</span>
           )}
         </div>
-        <Badge variant="outline" className={statusInfo.className}>
-          {statusInfo.label}
-        </Badge>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setShowPreview(!showPreview)}
+            data-testid={`button-preview-${id}`}
+          >
+            {showPreview ? (
+              <>
+                <EyeOff className="h-4 w-4 mr-2" />
+                Hide Preview
+              </>
+            ) : (
+              <>
+                <Eye className="h-4 w-4 mr-2" />
+                LinkedIn Preview
+              </>
+            )}
+          </Button>
+          <Badge variant="outline" className={statusInfo.className}>
+            {statusInfo.label}
+          </Badge>
+        </div>
       </CardHeader>
       <CardContent>
-        <p className="text-sm line-clamp-4 whitespace-pre-wrap" data-testid={`text-post-content-${id}`}>
-          {content}
-        </p>
-        {scheduledFor && (
-          <div className="flex items-center gap-2 mt-3 text-xs text-muted-foreground">
-            <Calendar className="h-3 w-3" />
-            <span>Scheduled for {scheduledFor}</span>
-          </div>
-        )}
-        {publishedAt && (
-          <div className="flex items-center gap-2 mt-3 text-xs text-muted-foreground">
-            <Calendar className="h-3 w-3" />
-            <span>Published {publishedAt}</span>
-          </div>
+        {showPreview ? (
+          <LinkedInPreview content={content} />
+        ) : (
+          <>
+            <p className="text-sm line-clamp-4 whitespace-pre-wrap" data-testid={`text-post-content-${id}`}>
+              {content}
+            </p>
+            {scheduledFor && (
+              <div className="flex items-center gap-2 mt-3 text-xs text-muted-foreground">
+                <Calendar className="h-3 w-3" />
+                <span>Scheduled for {scheduledFor}</span>
+              </div>
+            )}
+            {publishedAt && (
+              <div className="flex items-center gap-2 mt-3 text-xs text-muted-foreground">
+                <Calendar className="h-3 w-3" />
+                <span>Published {publishedAt}</span>
+              </div>
+            )}
+          </>
         )}
       </CardContent>
       <CardFooter className="flex gap-2 pt-3">
