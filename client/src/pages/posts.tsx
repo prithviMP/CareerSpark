@@ -69,37 +69,73 @@ export default function Posts() {
         </TabsList>
         
         <TabsContent value="drafts" className="mt-6 space-y-4">
-          {mockDrafts.map((post) => (
-            <PostCard
-              key={post.id}
-              {...post}
-              onEdit={(id) => console.log('Edit', id)}
-              onDelete={(id) => console.log('Delete', id)}
-              onPublish={(id) => console.log('Publish', id)}
-            />
-          ))}
+          {mockDrafts.length === 0 ? (
+            <div className="text-center py-16">
+              <img 
+                src="/attached_assets/stock_images/line_art_illustratio_67c3c913.jpg" 
+                alt="No drafts" 
+                className="h-40 w-40 mx-auto mb-6 object-contain opacity-60"
+              />
+              <h3 className="text-lg font-semibold mb-2">No drafts yet</h3>
+              <p className="text-muted-foreground">Generate your first post to get started</p>
+            </div>
+          ) : (
+            mockDrafts.map((post) => (
+              <PostCard
+                key={post.id}
+                {...post}
+                onEdit={(id) => console.log('Edit', id)}
+                onDelete={(id) => console.log('Delete', id)}
+                onPublish={(id) => console.log('Publish', id)}
+              />
+            ))
+          )}
         </TabsContent>
         
         <TabsContent value="scheduled" className="mt-6 space-y-4">
-          {mockScheduled.map((post) => (
-            <PostCard
-              key={post.id}
-              {...post}
-              onEdit={(id) => console.log('Edit', id)}
-              onDelete={(id) => console.log('Delete', id)}
-            />
-          ))}
+          {mockScheduled.length === 0 ? (
+            <div className="text-center py-16">
+              <img 
+                src="/attached_assets/stock_images/line_art_illustratio_67c3c913.jpg" 
+                alt="No scheduled posts" 
+                className="h-40 w-40 mx-auto mb-6 object-contain opacity-60"
+              />
+              <h3 className="text-lg font-semibold mb-2">No scheduled posts</h3>
+              <p className="text-muted-foreground">Schedule posts to publish at optimal times</p>
+            </div>
+          ) : (
+            mockScheduled.map((post) => (
+              <PostCard
+                key={post.id}
+                {...post}
+                onEdit={(id) => console.log('Edit', id)}
+                onDelete={(id) => console.log('Delete', id)}
+              />
+            ))
+          )}
         </TabsContent>
         
         <TabsContent value="published" className="mt-6 space-y-4">
-          {mockPublished.map((post) => (
-            <PostCard
-              key={post.id}
-              {...post}
-              onEdit={(id) => console.log('Edit', id)}
-              onDelete={(id) => console.log('Delete', id)}
-            />
-          ))}
+          {mockPublished.length === 0 ? (
+            <div className="text-center py-16">
+              <img 
+                src="/attached_assets/stock_images/line_art_illustratio_5425b8e4.jpg" 
+                alt="No published posts" 
+                className="h-40 w-40 mx-auto mb-6 object-contain opacity-60"
+              />
+              <h3 className="text-lg font-semibold mb-2">No published posts yet</h3>
+              <p className="text-muted-foreground">Publish your first post to start growing your LinkedIn presence</p>
+            </div>
+          ) : (
+            mockPublished.map((post) => (
+              <PostCard
+                key={post.id}
+                {...post}
+                onEdit={(id) => console.log('Edit', id)}
+                onDelete={(id) => console.log('Delete', id)}
+              />
+            ))
+          )}
         </TabsContent>
       </Tabs>
     </div>

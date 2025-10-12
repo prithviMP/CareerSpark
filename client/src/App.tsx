@@ -8,6 +8,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import { ThemeProvider } from "@/components/theme-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import Dashboard from "@/pages/dashboard";
+import Welcome from "@/pages/welcome";
 import Personas from "@/pages/personas";
 import Generate from "@/pages/generate";
 import Posts from "@/pages/posts";
@@ -18,6 +19,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
+      <Route path="/welcome" component={Welcome} />
       <Route path="/personas" component={Personas} />
       <Route path="/generate" component={Generate} />
       <Route path="/posts" component={Posts} />

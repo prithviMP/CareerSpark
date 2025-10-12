@@ -99,8 +99,12 @@ export function ContentGenerator({ personas = [], onGenerate }: ContentGenerator
         <CardContent>
           {variations.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
-              <Sparkles className="h-12 w-12 mx-auto mb-4 opacity-20" />
-              <p>Select a persona and enter a topic to generate content</p>
+              <img 
+                src="/attached_assets/stock_images/abstract_line_art_il_b0cb0caa.jpg" 
+                alt="Creative thinking" 
+                className="h-32 w-32 mx-auto mb-4 object-contain opacity-60"
+              />
+              <p className="text-sm">Select a persona and enter a topic to generate content</p>
             </div>
           ) : (
             <Tabs defaultValue="0" className="w-full">

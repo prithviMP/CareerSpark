@@ -123,16 +123,32 @@ export default function Personas() {
         />
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {mockPersonas.map((persona) => (
-          <PersonaCard
-            key={persona.id}
-            {...persona}
-            onUse={(id) => console.log('Use persona', id)}
-            onDelete={(id) => console.log('Delete persona', id)}
+      {mockPersonas.length === 0 ? (
+        <div className="text-center py-16">
+          <img 
+            src="/attached_assets/stock_images/minimalist_line_art__6c6f94c4.jpg" 
+            alt="Get started" 
+            className="h-48 w-48 mx-auto mb-6 object-contain opacity-70"
           />
-        ))}
-      </div>
+          <h3 className="text-lg font-semibold mb-2">No personas yet</h3>
+          <p className="text-muted-foreground mb-6">Create your first AI persona to start generating content</p>
+          <Button onClick={() => setIsDialogOpen(true)} data-testid="button-get-started">
+            <Plus className="h-4 w-4 mr-2" />
+            Create Your First Persona
+          </Button>
+        </div>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {mockPersonas.map((persona) => (
+            <PersonaCard
+              key={persona.id}
+              {...persona}
+              onUse={(id) => console.log('Use persona', id)}
+              onDelete={(id) => console.log('Delete persona', id)}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
