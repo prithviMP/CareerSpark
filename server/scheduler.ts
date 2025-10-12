@@ -1,5 +1,6 @@
 import { storage } from "./storage";
 import { publishToLinkedIn } from "./linkedin/posting";
+import { refreshLinkedInToken, shouldRefreshToken } from "./linkedin/oauth";
 
 // Simple in-memory job scheduler
 // In production, use a robust solution like Bull, Agenda, or node-cron with Redis
@@ -28,7 +29,7 @@ export async function checkScheduledPosts() {
     for (const post of scheduledPosts) {
       try {
         // Get demo user (in production, this would be the post owner)
-        const user = await storage.getUserByUsername('demo_user');
+        let user = await storage.getUserByUsername('demo_user');
         if (!user) {
           console.error(`User not found for post ${post.id}`);
           await storage.updatePost(post.id, {
@@ -46,9 +47,49 @@ export async function checkScheduledPosts() {
           continue;
         }
 
+        // Attempt token refresh if needed
+        if (shouldRefreshToken(user.linkedinTokenExpiry)) {
+          if (user.linkedinRefreshToken) {
+            try {
+              console.log(`Refreshing LinkedIn token for post ${post.id}`);
+              const newTokenData = await refreshLinkedInToken(user.linkedinRefreshToken);
+              const newExpiry = new Date();
+              newExpiry.setDate(newExpiry.getDate() + 60);
+              
+              await storage.updateUser(user.id, {
+                linkedinAccessToken: newTokenData.access_token,
+                linkedinRefreshToken: newTokenData.refresh_token || user.linkedinRefreshToken,
+                linkedinTokenExpiry: newExpiry,
+              });
+              
+              // Update user object with new token
+              user.linkedinAccessToken = newTokenData.access_token;
+            } catch (refreshError) {
+              console.error(`Token refresh failed for post ${post.id}:`, refreshError);
+              // Clear stale tokens
+              await storage.updateUser(user.id, {
+                linkedinConnected: 'false',
+                linkedinAccessToken: null,
+                linkedinRefreshToken: null,
+                linkedinTokenExpiry: null,
+              });
+              await storage.updatePost(post.id, {
+                status: 'failed',
+              });
+              continue;
+            }
+          } else {
+            console.error(`No refresh token available for post ${post.id}`);
+            await storage.updatePost(post.id, {
+              status: 'failed',
+            });
+            continue;
+          }
+        }
+
         // Publish to LinkedIn
         const result = await publishToLinkedIn(
-          user.linkedinAccessToken,
+          user.linkedinAccessToken!,
           user.linkedinId!,
           post.content
         );

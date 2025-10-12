@@ -1,3 +1,5 @@
+import { randomBytes } from 'crypto';
+
 // Simple in-memory OAuth state storage
 // In production, this should use Redis or database with TTL
 interface OAuthState {
@@ -19,7 +21,8 @@ setInterval(() => {
 }, 60 * 1000); // Run every minute
 
 export function createOAuthState(userId?: string): string {
-  const state = Math.random().toString(36).substring(2) + Date.now().toString(36);
+  // Use cryptographically secure random bytes for CSRF protection
+  const state = randomBytes(32).toString('hex');
   stateStore.set(state, {
     state,
     createdAt: new Date(),
