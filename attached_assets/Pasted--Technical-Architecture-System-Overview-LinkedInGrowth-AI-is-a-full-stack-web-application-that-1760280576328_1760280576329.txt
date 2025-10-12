@@ -1,0 +1,503 @@
+# Technical Architecture
+
+## System Overview
+
+LinkedInGrowth AI is a full-stack web application that combines AI-powered content generation with LinkedIn automation. The system uses a microservices-inspired architecture with clear separation between frontend, backend, and AI services.
+
+## Architecture Diagram
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                         Frontend Layer                           │
+│                    React + ReactBits UI                          │
+│                    (Vercel/Netlify)                              │
+└────────────────────┬────────────────────────────────────────────┘
+                     │
+                     │ HTTPS/WebSocket
+                     │
+┌────────────────────▼────────────────────────────────────────────┐
+│                      API Gateway                                 │
+│                    NestJS Backend                                │
+│                   (Railway/AWS ECS)                              │
+│                                                                  │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐         │
+│  │    Auth      │  │  LinkedIn    │  │   Content    │         │
+│  │   Module     │  │   Module     │  │   Module     │         │
+│  └──────────────┘  └──────────────┘  └──────────────┘         │
+│                                                                  │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐         │
+│  │   Persona    │  │  Scheduling  │  │  Analytics   │         │
+│  │   Module     │  │   Module     │  │   Module     │         │
+│  └──────────────┘  └──────────────┘  └──────────────┘         │
+└────────────────────┬────────────────────────────────────────────┘
+                     │
+        ┌────────────┼────────────┐
+        │            │            │
+┌───────▼─────┐ ┌───▼──────┐ ┌──▼────────────┐
+│ PostgreSQL  │ │  Redis   │ │  Mastra AI    │
+│  (Primary)  │ │ (Cache)  │ │   (Agents)    │
+└─────────────┘ └──────────┘ └───────────────┘
+                                      │
+                              ┌───────┴────────┐
+                              │                │
+                     ┌────────▼───────┐ ┌─────▼────────┐
+                     │  Vector Store  │ │    LLM       │
+                     │(Pinecone/etc.) │ │  (OpenAI)    │
+                     └────────────────┘ └──────────────┘
+                              
+┌─────────────────────────────────────────────────────────────────┐
+│                    External Services                             │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐         │
+│  │  LinkedIn    │  │   AWS S3     │  │   Stripe     │         │
+│  │    API       │  │  (Storage)   │  │  (Payment)   │         │
+│  └──────────────┘  └──────────────┘  └──────────────┘         │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Technology Stack
+
+### Frontend
+- **Framework:** React 18+
+- **UI Library:** ReactBits
+- **State Management:** Zustand or React Query
+- **Routing:** React Router v6
+- **Styling:** Tailwind CSS
+- **Forms:** React Hook Form + Zod validation
+- **Rich Text Editor:** TipTap or Lexical
+- **Date/Time:** date-fns
+- **HTTP Client:** Axios
+- **Build Tool:** Vite
+- **Deployment:** Vercel or Netlify
+
+### Backend
+- **Framework:** NestJS (Node.js)
+- **Language:** TypeScript
+- **API Style:** RESTful + GraphQL (optional for analytics)
+- **ORM:** TypeORM or Prisma
+- **Validation:** class-validator, class-transformer
+- **Authentication:** Passport.js (JWT + OAuth2)
+- **Job Queue:** Bull (Redis-backed)
+- **Logging:** Winston or Pino
+- **Testing:** Jest + Supertest
+- **API Documentation:** Swagger/OpenAPI
+- **Deployment:** Railway, AWS ECS, or Digital Ocean
+
+### AI & ML
+- **AI Framework:** Mastra AI
+- **LLM Provider:** OpenAI (GPT-4)
+- **Vector Database:** Pinecone, Weaviate, or Qdrant
+- **Embeddings:** OpenAI text-embedding-ada-002
+- **Text Analysis:** Natural (NLP library)
+
+### Database & Storage
+- **Primary Database:** PostgreSQL 15+
+- **Cache:** Redis 7+
+- **Object Storage:** AWS S3 or Cloudflare R2
+- **Backup:** Automated daily backups
+
+### Infrastructure & DevOps
+- **Version Control:** Git + GitHub
+- **CI/CD:** GitHub Actions
+- **Containerization:** Docker
+- **Monitoring:** Sentry (errors), PostHog (analytics)
+- **Logging:** Better Stack or Datadog
+- **CDN:** Cloudflare
+- **Email:** SendGrid or AWS SES
+
+### Third-Party Integrations
+- **LinkedIn API:** OAuth 2.0, Share API, UGC Post API
+- **Payment Processing:** Stripe
+- **Email Marketing:** Customer.io or Loops
+- **Support:** Intercom or Crisp
+
+---
+
+## Database Schema
+
+### Users Table
+```sql
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  email VARCHAR(255) UNIQUE NOT NULL,
+  password_hash VARCHAR(255), -- NULL for OAuth-only users
+  first_name VARCHAR(100),
+  last_name VARCHAR(100),
+  avatar_url VARCHAR(500),
+  subscription_tier VARCHAR(20) DEFAULT 'free', -- free, starter, growth, pro
+  subscription_status VARCHAR(20) DEFAULT 'active', -- active, cancelled, expired
+  subscription_started_at TIMESTAMP,
+  subscription_ends_at TIMESTAMP,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW(),
+  last_login_at TIMESTAMP
+);
+```
+
+### LinkedIn Connections Table
+```sql
+CREATE TABLE linkedin_connections (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  linkedin_user_id VARCHAR(255) NOT NULL,
+  linkedin_username VARCHAR(255),
+  access_token TEXT NOT NULL, -- Encrypted
+  refresh_token TEXT, -- Encrypted
+  token_expires_at TIMESTAMP,
+  scopes TEXT[], -- Array of granted permissions
+  profile_data JSONB, -- Store basic profile info
+  connected_at TIMESTAMP DEFAULT NOW(),
+  last_synced_at TIMESTAMP,
+  status VARCHAR(20) DEFAULT 'active', -- active, disconnected, expired
+  UNIQUE(user_id) -- One LinkedIn account per user for now
+);
+```
+
+### Persona Agents Table
+```sql
+CREATE TABLE persona_agents (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  name VARCHAR(200) NOT NULL,
+  description TEXT,
+  source_type VARCHAR(50), -- 'linkedin_profile', 'user_own', 'template'
+  source_linkedin_url VARCHAR(500),
+  analysis_data JSONB, -- Stores style characteristics
+  posts_analyzed INT DEFAULT 0,
+  status VARCHAR(20) DEFAULT 'pending', -- pending, analyzing, ready, failed
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+```
+
+### Posts Table
+```sql
+CREATE TABLE posts (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  persona_agent_id UUID REFERENCES persona_agents(id) ON DELETE SET NULL,
+  content TEXT NOT NULL,
+  topic VARCHAR(500),
+  status VARCHAR(20) DEFAULT 'draft', -- draft, scheduled, published, failed
+  scheduled_for TIMESTAMP,
+  published_at TIMESTAMP,
+  linkedin_post_id VARCHAR(255), -- LinkedIn's URN
+  linkedin_post_url VARCHAR(500),
+  generation_prompt TEXT, -- What user asked for
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+```
+
+### Post Analytics Table
+```sql
+CREATE TABLE post_analytics (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  post_id UUID REFERENCES posts(id) ON DELETE CASCADE,
+  impressions INT DEFAULT 0,
+  reactions INT DEFAULT 0,
+  comments INT DEFAULT 0,
+  shares INT DEFAULT 0,
+  clicks INT DEFAULT 0,
+  engagement_rate DECIMAL(5,2),
+  fetched_at TIMESTAMP DEFAULT NOW(),
+  UNIQUE(post_id, fetched_at) -- Allow multiple snapshots over time
+);
+```
+
+### Automation Rules Table
+```sql
+CREATE TABLE automation_rules (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  name VARCHAR(200) NOT NULL,
+  trigger_type VARCHAR(50), -- 'comment_received', 'reaction_received', 'multiple_engagements'
+  trigger_conditions JSONB, -- e.g., {"keyword": "thanks", "threshold": 3}
+  action_type VARCHAR(50), -- 'reply_comment', 'send_dm', 'like_back'
+  action_template TEXT, -- Template for reply/DM
+  enabled BOOLEAN DEFAULT true,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);
+```
+
+### Automation Logs Table
+```sql
+CREATE TABLE automation_logs (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  automation_rule_id UUID REFERENCES automation_rules(id) ON DELETE CASCADE,
+  post_id UUID REFERENCES posts(id) ON DELETE SET NULL,
+  action_taken VARCHAR(100),
+  target_user VARCHAR(255), -- LinkedIn user who received action
+  success BOOLEAN DEFAULT true,
+  error_message TEXT,
+  executed_at TIMESTAMP DEFAULT NOW()
+);
+```
+
+---
+
+## API Endpoints
+
+### Authentication
+- `POST /api/auth/register` - Register new user
+- `POST /api/auth/login` - Login with email/password
+- `POST /api/auth/refresh` - Refresh JWT token
+- `GET /api/auth/linkedin` - Initiate LinkedIn OAuth
+- `GET /api/auth/linkedin/callback` - LinkedIn OAuth callback
+
+### LinkedIn Connection
+- `POST /api/linkedin/connect` - Connect LinkedIn account
+- `GET /api/linkedin/status` - Check connection status
+- `DELETE /api/linkedin/disconnect` - Disconnect account
+- `POST /api/linkedin/sync` - Sync recent posts & profile
+
+### Persona Agents
+- `POST /api/personas` - Create new persona agent
+- `GET /api/personas` - List user's persona agents
+- `GET /api/personas/:id` - Get specific persona details
+- `PUT /api/personas/:id` - Update persona
+- `DELETE /api/personas/:id` - Delete persona
+- `POST /api/personas/:id/analyze` - Trigger analysis
+- `GET /api/personas/:id/samples` - Get sample posts in this style
+
+### Content Generation
+- `POST /api/content/generate` - Generate post content
+  ```json
+  {
+    "personaId": "uuid",
+    "topic": "AI trends in 2025",
+    "tone": "professional",
+    "length": "medium",
+    "keyPoints": ["Gen AI", "Agents", "Multimodal"],
+    "variations": 3
+  }
+  ```
+- `POST /api/content/regenerate` - Regenerate with adjustments
+- `POST /api/content/refine` - Human-in-the-loop refinement
+
+### Posts
+- `POST /api/posts` - Create/save post (draft or scheduled)
+- `GET /api/posts` - List user's posts (with filters)
+- `GET /api/posts/:id` - Get specific post
+- `PUT /api/posts/:id` - Update post
+- `DELETE /api/posts/:id` - Delete post
+- `POST /api/posts/:id/publish` - Publish immediately
+- `POST /api/posts/:id/schedule` - Schedule for later
+- `GET /api/posts/:id/analytics` - Get post performance
+
+### Scheduling
+- `GET /api/schedule/calendar` - Get calendar view
+- `GET /api/schedule/optimal-times` - AI-suggested posting times
+- `POST /api/schedule/bulk` - Bulk schedule multiple posts
+
+### Automation
+- `POST /api/automation/rules` - Create automation rule
+- `GET /api/automation/rules` - List rules
+- `PUT /api/automation/rules/:id` - Update rule
+- `DELETE /api/automation/rules/:id` - Delete rule
+- `GET /api/automation/logs` - View automation execution logs
+
+### Analytics
+- `GET /api/analytics/overview` - Dashboard overview
+- `GET /api/analytics/posts` - Post performance trends
+- `GET /api/analytics/personas` - Persona effectiveness comparison
+- `GET /api/analytics/engagement` - Engagement metrics
+
+### User Profile
+- `GET /api/users/me` - Get current user profile
+- `PUT /api/users/me` - Update profile
+- `GET /api/users/me/subscription` - Get subscription details
+- `POST /api/users/me/subscription` - Update subscription (Stripe)
+
+---
+
+## Mastra AI Integration
+
+### Persona Agent Architecture
+
+```typescript
+// persona-agent.ts
+import { Agent } from '@mastra/core';
+
+export class PersonaAgent extends Agent {
+  name: string;
+  styleCharacteristics: StyleProfile;
+  
+  async analyzeProfile(linkedinUrl: string): Promise<StyleProfile> {
+    // 1. Scrape or fetch LinkedIn posts via API
+    const posts = await this.fetchLinkedInPosts(linkedinUrl, 50);
+    
+    // 2. Extract text content
+    const textCorpus = posts.map(p => p.content).join('\n\n');
+    
+    // 3. Generate embeddings
+    const embeddings = await this.generateEmbeddings(textCorpus);
+    
+    // 4. Analyze style characteristics using LLM
+    const analysis = await this.llm.chat({
+      messages: [{
+        role: 'system',
+        content: PERSONA_ANALYSIS_PROMPT
+      }, {
+        role: 'user',
+        content: textCorpus
+      }]
+    });
+    
+    // 5. Store in vector database
+    await this.vectorStore.upsert({
+      id: this.id,
+      vector: embeddings,
+      metadata: { styleProfile: analysis }
+    });
+    
+    return analysis;
+  }
+  
+  async generatePost(topic: string, context?: any): Promise<string> {
+    // 1. Retrieve persona style from vector DB
+    const styleContext = await this.retrieveStyle();
+    
+    // 2. Generate post using persona-aware prompt
+    const post = await this.llm.chat({
+      messages: [{
+        role: 'system',
+        content: this.buildPersonaPrompt(styleContext)
+      }, {
+        role: 'user',
+        content: `Write a LinkedIn post about: ${topic}`
+      }]
+    });
+    
+    return post;
+  }
+}
+```
+
+### Style Analysis Prompt
+```typescript
+const PERSONA_ANALYSIS_PROMPT = `
+You are an expert at analyzing writing styles. Given a collection of LinkedIn posts,
+extract the following characteristics:
+
+1. **Tone**: (professional, casual, inspirational, educational, humorous)
+2. **Structure**: (storytelling, bullet points, question-based, direct)
+3. **Length**: (average word count, typical post length)
+4. **Opening Style**: (how posts typically start)
+5. **Closing Style**: (how posts typically end)
+6. **Use of Emojis**: (frequency and style)
+7. **Hashtag Strategy**: (quantity, relevance, placement)
+8. **Sentence Structure**: (short punchy vs long flowing)
+9. **Personal vs Professional Balance**
+10. **Key Phrases**: (repeated words/phrases that define their voice)
+
+Return a structured JSON profile.
+`;
+```
+
+---
+
+## Security Considerations
+
+### Data Protection
+- All LinkedIn tokens encrypted at rest (AES-256)
+- Secrets managed via environment variables
+- No LinkedIn passwords ever stored
+- HTTPS enforced everywhere
+- CSP headers configured
+
+### API Security
+- JWT authentication for all protected routes
+- Rate limiting (10 req/sec per user)
+- CORS properly configured
+- SQL injection prevention (parameterized queries)
+- XSS protection
+- CSRF tokens for state-changing operations
+
+### LinkedIn API Compliance
+- Respect rate limits (throttling/backoff)
+- Cache responses when appropriate
+- Clear user consent for data access
+- Ability to revoke access anytime
+- Audit log of all LinkedIn API calls
+
+### User Data Privacy
+- GDPR compliant (data export, deletion)
+- Privacy policy clearly displayed
+- No selling of user data
+- Optional analytics tracking
+- Secure session management
+
+---
+
+## Scalability Plan
+
+### Phase 1: MVP (0-1K users)
+- Single server deployment
+- PostgreSQL on same server
+- Redis for caching
+- No auto-scaling needed
+
+### Phase 2: Growth (1K-10K users)
+- Separate database server
+- Redis cluster for caching
+- Background job workers (Bull queue)
+- CDN for static assets
+- Horizontal scaling for API servers
+
+### Phase 3: Scale (10K-100K users)
+- Database read replicas
+- Microservices for heavy operations (persona analysis)
+- Dedicated vector database cluster
+- Multi-region deployment
+- Message queue (RabbitMQ/SQS)
+
+---
+
+## Monitoring & Observability
+
+### Key Metrics to Track
+- API response times (p50, p95, p99)
+- Error rates by endpoint
+- LinkedIn API quota usage
+- Content generation latency
+- User signup/activation funnels
+- Subscription conversion rates
+- Churn signals
+
+### Alerting Rules
+- API errors >1% for 5 minutes
+- LinkedIn token refresh failures
+- Database connection pool exhaustion
+- Disk space <20%
+- Memory usage >90%
+- Failed background jobs >10/hour
+
+---
+
+## Deployment Strategy
+
+### Development Environment
+- Local Docker Compose setup
+- Mock LinkedIn API for testing
+- Seed data for development
+
+### Staging Environment
+- Mirrors production architecture
+- Automated deployments from `develop` branch
+- Real LinkedIn API (test app)
+
+### Production Environment
+- Blue-green deployments
+- Database migration strategy (Flyway/TypeORM migrations)
+- Rollback plan for failed deployments
+- Zero-downtime deployments
+
+---
+
+**Document Version:** 1.0  
+**Last Updated:** October 12, 2025  
+**Owner:** Engineering Team
+

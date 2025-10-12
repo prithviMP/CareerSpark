@@ -1,0 +1,301 @@
+# User Stories & Acceptance Criteria
+
+## Epic 1: LinkedIn Account Connection
+
+### User Story 1.1
+**As a** user  
+**I want to** securely connect my LinkedIn account  
+**So that** the platform can post on my behalf  
+
+**Acceptance Criteria:**
+- [ ] OAuth2 integration with LinkedIn API
+- [ ] Clear permissions disclosure (what we can/cannot do)
+- [ ] Ability to disconnect at any time
+- [ ] Encrypted storage of tokens
+- [ ] Connection status visible in dashboard
+
+**Priority:** P0 (Must Have)  
+**Story Points:** 8
+
+---
+
+### User Story 1.2
+**As a** user  
+**I want to** see what permissions I'm granting before connecting  
+**So that** I understand and trust what the app can do  
+
+**Acceptance Criteria:**
+- [ ] Pre-authorization screen explaining permissions
+- [ ] Link to privacy policy
+- [ ] Visual indicators of data security
+- [ ] Option to view LinkedIn's terms of service
+
+**Priority:** P0 (Must Have)  
+**Story Points:** 3
+
+---
+
+## Epic 2: Persona Agent Creation
+
+### User Story 2.1
+**As a** user  
+**I want to** create an AI agent that mimics a specific LinkedIn creator's style  
+**So that** I can generate content that sounds like successful creators I admire  
+
+**Acceptance Criteria:**
+- [ ] Input field for LinkedIn profile URL
+- [ ] System analyzes last 20-50 posts from profile
+- [ ] Progress indicator during analysis (2-5 minutes)
+- [ ] Generated persona report showing key characteristics
+- [ ] Ability to name and save persona agents
+- [ ] Sample post generation to preview style
+
+**Priority:** P0 (Must Have)  
+**Story Points:** 13
+
+---
+
+### User Story 2.2
+**As a** user  
+**I want to** see what makes a creator's style unique before using it  
+**So that** I can understand if this style fits my brand  
+
+**Acceptance Criteria:**
+- [ ] Style report showing: average post length, tone, structure, key phrases
+- [ ] Comparison with my existing writing style
+- [ ] 3-5 sample outputs in that style
+- [ ] Edit/refine persona parameters
+
+**Priority:** P1 (Should Have)  
+**Story Points:** 8
+
+---
+
+### User Story 2.3
+**As a** user  
+**I want to** create my own persona agent based on my past posts  
+**So that** the AI can write consistently in MY voice  
+
+**Acceptance Criteria:**
+- [ ] "Analyze My Style" button
+- [ ] Imports my recent LinkedIn posts
+- [ ] Creates baseline persona agent
+- [ ] Allows refinement over time as I post more
+
+**Priority:** P1 (Should Have)  
+**Story Points:** 8
+
+---
+
+## Epic 3: Content Generation
+
+### User Story 3.1
+**As a** user  
+**I want to** generate a LinkedIn post on any topic using a selected persona  
+**So that** I can create engaging content quickly  
+
+**Acceptance Criteria:**
+- [ ] Topic/subject input field
+- [ ] Persona agent selector dropdown
+- [ ] Optional: tone adjustments (more casual, more professional)
+- [ ] Optional: length preference (short, medium, long)
+- [ ] Generate button produces post within 10 seconds
+- [ ] 3 variations provided to choose from
+- [ ] Edit functionality for generated content
+- [ ] Save as draft option
+
+**Priority:** P0 (Must Have)  
+**Story Points:** 13
+
+---
+
+### User Story 3.2
+**As a** user  
+**I want to** provide additional context or key points to include in the post  
+**So that** the generated content is more accurate and relevant  
+
+**Acceptance Criteria:**
+- [ ] Bullet point input for key messages
+- [ ] URL input for reference articles
+- [ ] Attach images/documents that should influence content
+- [ ] Specify target audience for the post
+
+**Priority:** P1 (Should Have)  
+**Story Points:** 5
+
+---
+
+### User Story 3.3
+**As a** user  
+**I want to** generate different types of LinkedIn content (text posts, carousel ideas, poll questions)  
+**So that** I can diversify my content strategy  
+
+**Acceptance Criteria:**
+- [ ] Content type selector
+- [ ] Format-specific generation (carousel slides, poll options)
+- [ ] Template library for common formats
+- [ ] Preview of how it will look on LinkedIn
+
+**Priority:** P2 (Nice to Have)  
+**Story Points:** 8
+
+---
+
+## Epic 4: Post Scheduling & Publishing
+
+### User Story 4.1
+**As a** user  
+**I want to** schedule posts to publish at optimal times  
+**So that** I can maximize engagement without being online  
+
+**Acceptance Criteria:**
+- [ ] Calendar interface for scheduling
+- [ ] AI-suggested best posting times based on my audience
+- [ ] Drag-and-drop rescheduling
+- [ ] Bulk scheduling capability
+- [ ] Time zone handling
+- [ ] Queue view showing upcoming posts
+
+**Priority:** P0 (Must Have)  
+**Story Points:** 13
+
+---
+
+### User Story 4.2
+**As a** user  
+**I want to** publish immediately or save as draft  
+**So that** I have flexibility in my workflow  
+
+**Acceptance Criteria:**
+- [ ] "Post Now" button
+- [ ] "Save as Draft" option
+- [ ] Drafts library for later review
+- [ ] Edit drafts before publishing
+
+**Priority:** P0 (Must Have)  
+**Story Points:** 5
+
+---
+
+## Epic 5: Engagement Automation
+
+### User Story 5.1
+**As a** user  
+**I want to** automatically respond to common comment types on my posts  
+**So that** I can maintain engagement without spending hours replying  
+
+**Acceptance Criteria:**
+- [ ] Define automation rules (e.g., "When comment says 'thanks', reply with...")
+- [ ] AI suggests appropriate replies based on comment sentiment
+- [ ] Manual approval required for first 10 automated replies (safety)
+- [ ] Disable automation per post if desired
+- [ ] Analytics on automated vs manual engagement
+
+**Priority:** P1 (Should Have)  
+**Story Points:** 13
+
+---
+
+### User Story 5.2
+**As a** user  
+**I want to** automatically send a DM after someone engages multiple times with my content  
+**So that** I can build relationships with engaged followers  
+
+**Acceptance Criteria:**
+- [ ] Define engagement threshold (e.g., 3 comments, 5 reactions)
+- [ ] Customize DM template per automation rule
+- [ ] Tracking of who received automated DMs
+- [ ] Unsubscribe/opt-out mechanism
+- [ ] Compliance with LinkedIn's automation policies
+
+**Priority:** P2 (Nice to Have - requires careful LinkedIn API review)  
+**Story Points:** 13
+
+---
+
+## Epic 6: Analytics & Insights
+
+### User Story 6.1
+**As a** user  
+**I want to** see which posts perform best  
+**So that** I can learn what resonates with my audience  
+
+**Acceptance Criteria:**
+- [ ] Dashboard showing: impressions, reactions, comments, shares
+- [ ] Comparison of AI-generated vs manual posts
+- [ ] Performance by persona agent used
+- [ ] Engagement rate trends over time
+- [ ] Best performing content topics
+
+**Priority:** P1 (Should Have)  
+**Story Points:** 13
+
+---
+
+### User Story 6.2
+**As a** user  
+**I want to** get AI recommendations on what to post next  
+**So that** I never run out of content ideas  
+
+**Acceptance Criteria:**
+- [ ] Content suggestions based on trending topics
+- [ ] Topics that performed well historically
+- [ ] Gap analysis (topics you haven't covered)
+- [ ] Competitor content analysis (what's working in your niche)
+
+**Priority:** P2 (Nice to Have)  
+**Story Points:** 13
+
+---
+
+## Epic 7: Onboarding & Education
+
+### User Story 7.1
+**As a** new user  
+**I want to** have a guided onboarding to set up my first persona agent  
+**So that** I can quickly understand and start using the platform  
+
+**Acceptance Criteria:**
+- [ ] Step-by-step tutorial
+- [ ] Sample creators to analyze
+- [ ] Generate first post during onboarding
+- [ ] Skip option for experienced users
+- [ ] Progress indicators
+
+**Priority:** P0 (Must Have)  
+**Story Points:** 8
+
+---
+
+## Sprint Planning
+
+### MVP Sprint 1-2 (Weeks 1-4)
+- User Story 1.1, 1.2 (LinkedIn OAuth)
+- User Story 7.1 (Basic onboarding)
+- **Total Points:** 19
+
+### MVP Sprint 3-4 (Weeks 5-8)
+- User Story 2.1 (Persona creation - core)
+- User Story 3.1 (Content generation - basic)
+- **Total Points:** 26
+
+### MVP Sprint 5-6 (Weeks 9-12)
+- User Story 4.1, 4.2 (Scheduling & Publishing)
+- **Total Points:** 18
+
+### Post-MVP Sprint 7-8 (Weeks 13-16)
+- User Story 2.2, 2.3 (Persona enhancements)
+- User Story 3.2 (Content context)
+- **Total Points:** 21
+
+### Post-MVP Sprint 9-10 (Weeks 17-20)
+- User Story 5.1 (Engagement automation)
+- User Story 6.1 (Analytics)
+- **Total Points:** 26
+
+---
+
+**Document Version:** 1.0  
+**Last Updated:** October 12, 2025  
+**Owner:** Product Team
+
