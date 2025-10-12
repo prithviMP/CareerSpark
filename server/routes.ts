@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertPersonaSchema, insertPostSchema } from "@shared/schema";
-import { analyzePersonaStyle, generatePersonaContent } from "./mastra";
+import { analyzePersonaStyle, generatePersonaContent, generateQuickIdea } from "./mastra";
 import { 
   getLinkedInAuthUrl, 
   exchangeCodeForToken, 
@@ -283,6 +283,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
 
       res.json({ variations });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Quick Idea Generator - Generate posts across all personas
+  app.post("/api/generate-quick", async (req, res) => {
+    try {
+      const { idea } = req.body;
+
+      if (!idea) {
+        return res.status(400).json({ error: "idea is required" });
+      }
+
+      // Get all ready personas
+      const allPersonas = await storage.getAllPersonas();
+      const readyPersonas = allPersonas.filter(p => p.status === 'ready');
+
+      if (readyPersonas.length === 0) {
+        return res.status(400).json({ error: "No ready personas found. Create and analyze personas first." });
+      }
+
+      // Generate posts using Mastra AI workflow
+      const posts = await generateQuickIdea(
+        idea,
+        readyPersonas.map(p => ({
+          id: p.id,
+          name: p.name,
+          writingStyle: p.writingStyle,
+        }))
+      );
+
+      res.json({ posts });
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

@@ -1,4 +1,4 @@
-import { Home, Users, Sparkles, Calendar, BarChart3, Settings } from "lucide-react";
+import { Home, Users, Sparkles, Zap, Calendar, BarChart3, Settings } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   Sidebar,
@@ -16,6 +16,7 @@ const menuItems = [
   { title: "Dashboard", url: "/", icon: Home },
   { title: "Personas", url: "/personas", icon: Users },
   { title: "Generate", url: "/generate", icon: Sparkles },
+  { title: "Quick Idea", url: "/quick-generate", icon: Zap },
   { title: "Posts", url: "/posts", icon: Calendar },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
 ];

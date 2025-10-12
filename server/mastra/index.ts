@@ -1,11 +1,13 @@
 import { Mastra } from '@mastra/core';
 import { personaAnalyzerAgent } from './agents/persona-analyzer.agent';
 import { contentGeneratorAgent } from './agents/content-generator.agent';
+import { quickGeneratorAgent } from './agents/quick-generator.agent';
 
 export const mastra = new Mastra({
   agents: { 
     personaAnalyzer: personaAnalyzerAgent,
     contentGenerator: contentGeneratorAgent,
+    quickGenerator: quickGeneratorAgent,
   },
 });
 
@@ -80,4 +82,44 @@ Generate the posts now:`;
   }
   
   return variations.length > 0 ? variations : [text];
+}
+
+// Helper function for quick multi-persona generation
+export async function generateQuickIdea(
+  idea: string,
+  personas: Array<{ id: string; name: string; writingStyle: any }>
+) {
+  const agent = await mastra.getAgent('quickGenerator');
+  const posts: Array<{ personaId: string; personaName: string; content: string }> = [];
+
+  // Generate a post for each persona
+  for (const persona of personas) {
+    const styleDescription = typeof persona.writingStyle === 'string' 
+      ? persona.writingStyle 
+      : JSON.stringify(persona.writingStyle, null, 2);
+
+    const prompt = `Generate ONE compelling LinkedIn post about: "${idea}"
+
+Writing Style Profile for ${persona.name}:
+${styleDescription}
+
+Requirements:
+- Create ONE engaging LinkedIn post that matches this writing style
+- Authentically replicate the tone, structure, and vocabulary patterns
+- Make it ready to post without editing
+- Focus on providing value and encouraging engagement
+- Do NOT number the post or add labels like "Variation 1"
+
+Generate the post now:`;
+
+    const result = await agent.generate(prompt);
+    
+    posts.push({
+      personaId: persona.id,
+      personaName: persona.name,
+      content: result.text.trim(),
+    });
+  }
+
+  return posts;
 }

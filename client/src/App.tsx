@@ -11,6 +11,7 @@ import Dashboard from "@/pages/dashboard";
 import Welcome from "@/pages/welcome";
 import Personas from "@/pages/personas";
 import Generate from "@/pages/generate";
+import QuickGenerate from "@/pages/quick-generate";
 import Posts from "@/pages/posts";
 import Analytics from "@/pages/analytics";
 import Settings from "@/pages/settings";
@@ -23,6 +24,7 @@ function Router() {
       <Route path="/welcome" component={Welcome} />
       <Route path="/personas" component={Personas} />
       <Route path="/generate" component={Generate} />
+      <Route path="/quick-generate" component={QuickGenerate} />
       <Route path="/posts" component={Posts} />
       <Route path="/analytics" component={Analytics} />
       <Route path="/settings" component={Settings} />

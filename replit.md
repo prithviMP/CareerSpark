@@ -125,6 +125,26 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (October 2025)
 
+### LinkedIn Preview Component (Completed)
+- **Authentic LinkedIn UI**: Created LinkedIn-style preview component showing posts exactly as they appear on LinkedIn
+- **Profile Integration**: Displays real LinkedIn profile info (name, headline, picture) from OAuth
+- **Interactive Preview**: Toggle between text view and LinkedIn preview in both ContentGenerator and PostCard
+- **Preview Locations**: Available in content generation flow and post management (drafts/scheduled/published)
+- **Design Fidelity**: Matches LinkedIn's post card design with engagement buttons, profile layout, and typography
+
+### Quick Idea Generator (Completed)
+- **Multi-Persona Generation**: Generate posts for a single idea across ALL user personas simultaneously
+- **Mastra AI Integration**: New QuickGenerator agent using GPT-4o-mini for style-adaptive content
+- **Workflow**: One idea input → N posts (one per persona), each matching that persona's unique voice
+- **API Endpoint**: `/api/generate-quick` orchestrates multi-persona generation via Mastra
+- **UI Features**: 
+  - Single input field for post idea
+  - Generates posts using all ready personas
+  - LinkedIn preview for each generated post
+  - Copy to clipboard and save as draft per post
+  - Shows persona name for each variation
+- **Use Case**: Quickly see how the same message sounds in different voices/styles
+
 ### LinkedIn OAuth Integration (Completed)
 - **OAuth Flow**: Implemented secure LinkedIn OAuth 2.0 with OpenID Connect
 - **State Validation**: Server-side state storage using crypto.randomBytes (cryptographically secure)
