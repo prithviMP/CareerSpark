@@ -3,11 +3,17 @@ import { pgTable, text, varchar, timestamp, jsonb, integer } from "drizzle-orm/p
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// Users table (for authentication - optional for now)
+// Users table (for authentication and LinkedIn OAuth)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
   password: text("password").notNull(),
+  linkedinId: text("linkedin_id").unique(),
+  linkedinAccessToken: text("linkedin_access_token"),
+  linkedinRefreshToken: text("linkedin_refresh_token"),
+  linkedinTokenExpiry: timestamp("linkedin_token_expiry"),
+  linkedinConnected: text("linkedin_connected").notNull().default('false'), // 'true' | 'false'
+  createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
