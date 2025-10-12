@@ -3,8 +3,156 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertPersonaSchema, insertPostSchema } from "@shared/schema";
 import { analyzePersonaStyle, generatePersonaContent } from "./mastra";
+import { 
+  getLinkedInAuthUrl, 
+  exchangeCodeForToken, 
+  getLinkedInProfile,
+  refreshLinkedInToken,
+  shouldRefreshToken 
+} from "./linkedin/oauth";
+import { publishToLinkedIn, getLinkedInMemberUrn } from "./linkedin/posting";
+import { createOAuthState, verifyOAuthState } from "./linkedin/oauth-state";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // LinkedIn OAuth Routes (Secure with state verification)
+  app.get("/api/auth/linkedin", async (req, res) => {
+    try {
+      // Create server-side OAuth state
+      const state = createOAuthState();
+      const authUrl = getLinkedInAuthUrl(state);
+      res.json({ authUrl, state });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/auth/linkedin/callback", async (req, res) => {
+    try {
+      const { code, state } = req.body;
+
+      if (!code || !state) {
+        return res.status(400).json({ error: 'Missing authorization code or state' });
+      }
+
+      // Verify OAuth state (CSRF protection)
+      if (!verifyOAuthState(state)) {
+        return res.status(400).json({ error: 'Invalid or expired OAuth state' });
+      }
+
+      // Exchange code for access token
+      const tokenData = await exchangeCodeForToken(code as string);
+      
+      // Get LinkedIn profile
+      const profile = await getLinkedInProfile(tokenData.access_token);
+
+      // Calculate token expiry (60 days from now)
+      const tokenExpiry = new Date();
+      tokenExpiry.setDate(tokenExpiry.getDate() + 60);
+
+      // For now, store in a mock user (we'll integrate with proper auth later)
+      // Create or update user with LinkedIn data
+      let user = await storage.getUserByUsername('demo_user');
+      if (!user) {
+        user = await storage.createUser({
+          username: 'demo_user',
+          password: 'demo', // This is temporary until proper auth is implemented
+        });
+      }
+
+      await storage.updateUser(user.id, {
+        linkedinId: profile.sub,
+        linkedinAccessToken: tokenData.access_token,
+        linkedinRefreshToken: tokenData.refresh_token || null,
+        linkedinTokenExpiry: tokenExpiry,
+        linkedinConnected: 'true',
+      });
+
+      res.json({ 
+        success: true,
+        profile: {
+          name: profile.name,
+          email: profile.email,
+        }
+      });
+    } catch (error: any) {
+      console.error('LinkedIn OAuth error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/auth/linkedin/disconnect", async (req, res) => {
+    try {
+      const user = await storage.getUserByUsername('demo_user');
+      if (!user) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      await storage.updateUser(user.id, {
+        linkedinAccessToken: null,
+        linkedinRefreshToken: null,
+        linkedinTokenExpiry: null,
+        linkedinConnected: 'false',
+      });
+
+      res.json({ success: true });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.get("/api/auth/linkedin/status", async (req, res) => {
+    try {
+      const user = await storage.getUserByUsername('demo_user');
+      if (!user) {
+        return res.json({ connected: false });
+      }
+
+      const connected = user.linkedinConnected === 'true';
+      
+      // Check if token needs refresh
+      if (connected && shouldRefreshToken(user.linkedinTokenExpiry)) {
+        if (user.linkedinRefreshToken) {
+          try {
+            const newTokenData = await refreshLinkedInToken(user.linkedinRefreshToken);
+            const newExpiry = new Date();
+            newExpiry.setDate(newExpiry.getDate() + 60);
+            
+            await storage.updateUser(user.id, {
+              linkedinAccessToken: newTokenData.access_token,
+              linkedinRefreshToken: newTokenData.refresh_token || user.linkedinRefreshToken,
+              linkedinTokenExpiry: newExpiry,
+            });
+          } catch (error) {
+            console.error('Token refresh failed:', error);
+            // Clear all LinkedIn tokens on refresh failure
+            await storage.updateUser(user.id, {
+              linkedinConnected: 'false',
+              linkedinAccessToken: null,
+              linkedinRefreshToken: null,
+              linkedinTokenExpiry: null,
+            });
+            return res.json({ connected: false, needsReconnect: true });
+          }
+        } else {
+          // No refresh token available, clear tokens and require reconnect
+          await storage.updateUser(user.id, {
+            linkedinConnected: 'false',
+            linkedinAccessToken: null,
+            linkedinTokenExpiry: null,
+          });
+          return res.json({ connected: false, needsReconnect: true });
+        }
+      }
+
+      res.json({ 
+        connected,
+        needsReconnect: false 
+      });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // Personas API
   app.get("/api/personas", async (_req, res) => {
     try {
@@ -179,23 +327,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/posts/:id/publish", async (req, res) => {
     try {
-      // Mock publishing for now
-      const updated = await storage.updatePost(req.params.id, {
-        status: 'published',
-        publishedAt: new Date(),
-      });
-      if (!updated) {
+      const post = await storage.getPost(req.params.id);
+      if (!post) {
         return res.status(404).json({ error: "Post not found" });
       }
 
-      // Create mock analytics
+      // Get user with LinkedIn credentials
+      const user = await storage.getUserByUsername('demo_user');
+      
+      if (!user || user.linkedinConnected !== 'true' || !user.linkedinAccessToken) {
+        return res.status(400).json({ 
+          error: "LinkedIn not connected. Please connect your LinkedIn account first.",
+          needsLinkedInAuth: true
+        });
+      }
+
+      // Check if token needs refresh
+      if (shouldRefreshToken(user.linkedinTokenExpiry)) {
+        if (user.linkedinRefreshToken) {
+          try {
+            const newTokenData = await refreshLinkedInToken(user.linkedinRefreshToken);
+            const newExpiry = new Date();
+            newExpiry.setDate(newExpiry.getDate() + 60);
+            
+            await storage.updateUser(user.id, {
+              linkedinAccessToken: newTokenData.access_token,
+              linkedinRefreshToken: newTokenData.refresh_token || user.linkedinRefreshToken,
+              linkedinTokenExpiry: newExpiry,
+            });
+            
+            // Use new token
+            user.linkedinAccessToken = newTokenData.access_token;
+          } catch (error) {
+            return res.status(401).json({ 
+              error: "LinkedIn token expired. Please reconnect your account.",
+              needsLinkedInAuth: true
+            });
+          }
+        } else {
+          return res.status(401).json({ 
+            error: "LinkedIn token expired. Please reconnect your account.",
+            needsLinkedInAuth: true
+          });
+        }
+      }
+
+      // Get member URN
+      const memberUrn = await getLinkedInMemberUrn(user.linkedinAccessToken);
+
+      // Publish to LinkedIn
+      const publishResult = await publishToLinkedIn(user.linkedinAccessToken, {
+        author: memberUrn,
+        commentary: post.content,
+      });
+
+      if (!publishResult.success) {
+        return res.status(500).json({ error: publishResult.error });
+      }
+
+      // Update post status
+      const updated = await storage.updatePost(req.params.id, {
+        status: 'published',
+        publishedAt: new Date(),
+        linkedinPostId: publishResult.id,
+      });
+
+      // Create initial analytics (LinkedIn API doesn't provide immediate metrics)
       await storage.createAnalytics({
-        postId: updated.id,
-        views: Math.floor(Math.random() * 1000),
-        likes: Math.floor(Math.random() * 100),
-        comments: Math.floor(Math.random() * 50),
-        shares: Math.floor(Math.random() * 20),
-        engagementRate: Math.floor(Math.random() * 10 * 100), // stored as percentage * 100
+        postId: updated!.id,
+        views: 0,
+        likes: 0,
+        comments: 0,
+        shares: 0,
+        engagementRate: 0,
       });
 
       res.json(updated);
