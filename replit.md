@@ -64,10 +64,11 @@ Preferred communication style: Simple, everyday language.
 - **Agent-based architecture** with specialized agents:
   - `PersonaAnalyzerAgent`: Analyzes LinkedIn posts to extract writing style characteristics
   - `ContentGeneratorAgent`: Generates content matching persona styles
+  - `QuickGeneratorAgent`: Multi-persona content generation from single ideas
 - **Tool system** for modular AI capabilities:
   - `styleAnalyzerTool`: Extracts tone, structure, vocabulary patterns
   - `contentValidatorTool`: Validates posts against LinkedIn best practices
-- **OpenAI GPT-4o-mini** as the primary language model
+- **Google Gemini 1.5 Flash** as the primary language model
 - Prompt engineering for authentic voice replication
 
 ### Data Storage

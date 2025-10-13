@@ -1,5 +1,5 @@
 import { Agent } from '@mastra/core/agent';
-import { openai } from '@ai-sdk/openai';
+import { google } from '@ai-sdk/google';
 import { contentValidatorTool } from '../tools/content-validator.tool';
 
 export const contentGeneratorAgent = new Agent({
@@ -26,6 +26,6 @@ Each variation should:
 - Feel natural and authentic
 - Be ready to post without editing
 - Maintain the persona's voice throughout`,
-  model: openai('gpt-4o-mini'),
+  model: google('gemini-1.5-flash'),
   tools: { contentValidatorTool },
 });

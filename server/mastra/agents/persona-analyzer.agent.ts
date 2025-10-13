@@ -1,5 +1,5 @@
 import { Agent } from '@mastra/core/agent';
-import { openai } from '@ai-sdk/openai';
+import { google } from '@ai-sdk/google';
 import { styleAnalyzerTool } from '../tools/style-analyzer.tool';
 
 export const personaAnalyzerAgent = new Agent({
@@ -20,6 +20,6 @@ Be specific and detailed in your analysis. Focus on:
 - Engagement tactics: Questions, CTAs, emojis, line breaks
 
 Provide actionable insights that will help generate content that sounds authentically like this person.`,
-  model: openai('gpt-4o-mini'),
+  model: google('gemini-1.5-flash'),
   tools: { styleAnalyzerTool },
 });
