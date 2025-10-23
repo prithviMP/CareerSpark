@@ -161,6 +161,35 @@ Preferred communication style: Simple, everyday language.
 - **Loading States**: Proper loading indicators while fetching data
 - **API Integration**: Connected to `/api/posts`, `/api/personas`, and `/api/analytics` endpoints
 
+### Daily Content Ideas Recommendation System (October 23, 2025)
+- **AI-Powered Idea Generation**: Automatically generates 7-10 personalized content ideas daily
+- **Smart Categorization**: Ideas organized into 3 categories:
+  - `trending`: Current events, timely topics, viral discussions on LinkedIn
+  - `best_practice`: How-to guides, frameworks, actionable tips, lessons learned
+  - `persona_based`: Ideas tailored to specific personas leveraging their unique voice
+- **Database Layer**: New `content_ideas` table with category, target persona, reasoning, and usage tracking
+- **Mastra AI Agent**: Created `ideasGeneratorAgent` using Mistral Small 3.1 to generate contextual ideas based on:
+  - User's existing personas and writing styles
+  - Past posting history (avoids repetition)
+  - LinkedIn best practices (engagement patterns, trending strategies)
+- **Backend APIs**:
+  - GET /api/ideas - Fetch current content ideas
+  - POST /api/ideas/generate - Generate new ideas manually
+  - POST /api/ideas/refresh - Force refresh ideas
+  - POST /api/ideas/:id/use - Mark idea as used
+- **Daily Auto-Refresh Scheduler**:
+  - Checks every hour if 24+ hours have passed since last refresh
+  - Automatically generates fresh ideas at midnight
+  - Immediate generation on server startup
+  - Cleans up old ideas older than 24 hours
+- **Enhanced Quick Idea Generator UI**:
+  - Ideas grid display with category badges (color-coded)
+  - Quick action buttons per idea: Generate Post, Copy, Mark as Used
+  - Refresh and Generate More buttons with loading states
+  - Seamless integration with existing post generation flow
+- **Category Alignment**: Fixed critical schema mismatch to ensure agent, storage, API, and UI all use consistent category values
+- **Testing**: End-to-end tests verify ideas display, category badges, quick actions, refresh functionality, and integration with post generation
+
 ### LinkedIn Preview Component (Completed)
 - **Authentic LinkedIn UI**: Created LinkedIn-style preview component showing posts exactly as they appear on LinkedIn
 - **Profile Integration**: Displays real LinkedIn profile info (name, headline, picture) from OAuth
