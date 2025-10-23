@@ -30,5 +30,5 @@ Each generated post should:
 - Feel natural and authentic  
 - Be ready to post without editing
 - Maintain the persona's voice throughout`,
-  model: openrouter('deepseek/deepseek-chat-v3-0324:free'),
+  model: openrouter('google/gemini-2.0-flash-exp:free'),
 });
