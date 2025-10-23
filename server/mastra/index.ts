@@ -101,8 +101,8 @@ Generate the ${count} unique posts now, separating each with the === markers:`;
   
   // Try multiple parsing strategies
   
-  // Strategy 1: Look for ===VARIATION markers
-  const markerRegex = /===\s*VARIATION\s+\d+\s*===\s*\n([\s\S]*?)(?====\s*VARIATION\s+\d+\s*===|$)/gi;
+  // Strategy 1: Look for ===VARIATION markers (handles content on same line or next line)
+  const markerRegex = /===\s*VARIATION\s+\d+\s*===\s*\n?([\s\S]*?)(?====\s*VARIATION\s+\d+\s*===|$)/gi;
   let match;
   
   while ((match = markerRegex.exec(text)) !== null) {
