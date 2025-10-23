@@ -1,6 +1,12 @@
 import { Agent } from '@mastra/core/agent';
-import { google } from '@ai-sdk/google';
+import { createOpenAI } from '@ai-sdk/openai';
 import { contentValidatorTool } from '../tools/content-validator.tool';
+
+// Configure OpenRouter using OpenAI provider
+const openrouter = createOpenAI({
+  baseURL: 'https://openrouter.ai/api/v1',
+  apiKey: process.env.OPENROUTER_API_KEY,
+});
 
 export const contentGeneratorAgent = new Agent({
   name: 'ContentGenerator',
@@ -26,6 +32,6 @@ Each variation should:
 - Feel natural and authentic
 - Be ready to post without editing
 - Maintain the persona's voice throughout`,
-  model: google('gemini-2.5-flash'),
+  model: openrouter('google/gemini-2.0-flash-exp:free'),
   tools: { contentValidatorTool },
 });

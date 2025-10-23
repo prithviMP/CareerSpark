@@ -68,7 +68,10 @@ Preferred communication style: Simple, everyday language.
 - **Tool system** for modular AI capabilities:
   - `styleAnalyzerTool`: Extracts tone, structure, vocabulary patterns
   - `contentValidatorTool`: Validates posts against LinkedIn best practices
-- **Google Gemini 1.5 Flash** as the primary language model
+- **OpenRouter Integration**: Using OpenRouter API to access free AI models
+  - Provider: `@ai-sdk/openai` with custom baseURL pointing to OpenRouter
+  - Model: `google/gemini-2.0-flash-exp:free` (free tier with tool support)
+  - Cost-effective solution with 50 requests/day limit (free tier)
 - Prompt engineering for authentic voice replication
 
 ### Data Storage
@@ -93,7 +96,10 @@ Preferred communication style: Simple, everyday language.
 ### External Dependencies
 
 **AI Services**
-- **OpenAI API**: GPT-4o-mini for natural language processing and content generation
+- **OpenRouter API**: Gateway for accessing multiple AI models with single API key
+  - Currently using: `google/gemini-2.0-flash-exp:free` (free tier)
+  - Supports 110+ models from various providers (OpenAI, Anthropic, Google, Meta, etc.)
+  - Free tier: 50 requests/day, 20 requests/minute
 - **Mastra AI Framework**: Agent orchestration and tool management
 
 **Database & Storage**
@@ -125,6 +131,26 @@ Preferred communication style: Simple, everyday language.
 - Database: Neon serverless PostgreSQL
 
 ## Recent Changes (October 2025)
+
+### OpenRouter Integration (October 23, 2025)
+- **Free AI Model Access**: Migrated from Google Gemini API to OpenRouter for cost-effective AI generation
+- **Implementation**: Using `createOpenAI` from `@ai-sdk/openai` with custom baseURL
+- **Model Selection**: `google/gemini-2.0-flash-exp:free` - supports tool calling for Mastra agents
+- **Benefits**: 
+  - Zero API costs with free tier (50 requests/day)
+  - Access to 110+ models through single API
+  - Easy model switching without code changes
+- **Technical Details**:
+  - All three agents updated: PersonaAnalyzer, ContentGenerator, QuickGenerator
+  - Avoided dependency conflicts by using existing AI SDK packages
+  - Maintained backward compatibility with existing tool integrations
+
+### Dashboard Dynamic Data (October 23, 2025)
+- **Real-time Stats**: Dashboard now displays actual data from backend APIs
+- **Dynamic Metrics**: Total posts, personas, scheduled posts, and engagement calculations
+- **Upcoming Posts**: Shows real scheduled posts sorted by schedule time
+- **Loading States**: Proper loading indicators while fetching data
+- **API Integration**: Connected to `/api/posts`, `/api/personas`, and `/api/analytics` endpoints
 
 ### LinkedIn Preview Component (Completed)
 - **Authentic LinkedIn UI**: Created LinkedIn-style preview component showing posts exactly as they appear on LinkedIn

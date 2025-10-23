@@ -1,6 +1,12 @@
 import { Agent } from '@mastra/core/agent';
-import { google } from '@ai-sdk/google';
+import { createOpenAI } from '@ai-sdk/openai';
 import { styleAnalyzerTool } from '../tools/style-analyzer.tool';
+
+// Configure OpenRouter using OpenAI provider
+const openrouter = createOpenAI({
+  baseURL: 'https://openrouter.ai/api/v1',
+  apiKey: process.env.OPENROUTER_API_KEY,
+});
 
 export const personaAnalyzerAgent = new Agent({
   name: 'PersonaAnalyzer',
@@ -20,6 +26,6 @@ Be specific and detailed in your analysis. Focus on:
 - Engagement tactics: Questions, CTAs, emojis, line breaks
 
 Provide actionable insights that will help generate content that sounds authentically like this person.`,
-  model: google('gemini-2.5-flash'),
+  model: openrouter('google/gemini-2.0-flash-exp:free'),
   tools: { styleAnalyzerTool },
 });
