@@ -82,14 +82,16 @@ export async function generatePersonaContent(
 WRITING STYLE TO MATCH:
 ${styleDescription}
 
-TASK:
-- Generate exactly ${count} different LinkedIn posts
-- Each post must apply the style guidelines above
-- Number each one clearly (Variation 1, Variation 2, Variation 3)
-- Make each post complete and ready to publish
-- Vary the angle/approach but maintain consistent style
+CRITICAL REQUIREMENTS:
+1. Generate ${count} COMPLETELY DIFFERENT posts - not variations of the same post
+2. Each post must take a DIFFERENT angle or perspective on the topic
+3. EXACTLY match the formatting style specified above (line breaks, emojis, spacing, bullets, etc.)
+4. Apply the tone, structure, vocabulary, and sentence style from the profile
+5. Match the specified post length
+6. Use the hook style and CTA patterns described
+7. Label each post clearly as "===VARIATION 1===", "===VARIATION 2===", "===VARIATION 3==="
 
-Generate all ${count} variations now:`;
+Generate the ${count} unique posts now, separating each with the === markers:`;
 
   const result = await agent.generate(prompt);
   
@@ -97,23 +99,48 @@ Generate all ${count} variations now:`;
   const text = result.text;
   const variations: string[] = [];
   
-  // Try to extract numbered variations
-  const variationRegex = /Variation\s+\d+:?\s*\n([\s\S]*?)(?=Variation\s+\d+:|$)/gi;
+  // Try multiple parsing strategies
+  
+  // Strategy 1: Look for ===VARIATION markers
+  const markerRegex = /===\s*VARIATION\s+\d+\s*===\s*\n([\s\S]*?)(?====\s*VARIATION\s+\d+\s*===|$)/gi;
   let match;
   
-  while ((match = variationRegex.exec(text)) !== null) {
-    if (match[1]) {
+  while ((match = markerRegex.exec(text)) !== null) {
+    if (match[1] && match[1].trim().length > 50) {
       variations.push(match[1].trim());
     }
   }
   
-  // If regex parsing fails, split by double newlines and take first 3 substantial chunks
+  // Strategy 2: Look for "Variation N:" format
   if (variations.length === 0) {
-    const chunks = text.split('\n\n').filter(chunk => chunk.trim().length > 100);
-    variations.push(...chunks.slice(0, count));
+    const numberedRegex = /(?:Variation\s+\d+:?\s*\n|^\d+\.\s*\n)([\s\S]*?)(?=(?:Variation\s+\d+:|^\d+\.\s*\n)|$)/gim;
+    while ((match = numberedRegex.exec(text)) !== null) {
+      if (match[1] && match[1].trim().length > 50) {
+        variations.push(match[1].trim());
+      }
+    }
   }
   
-  return variations.length > 0 ? variations : [text];
+  // Strategy 3: Split by "---" or multiple newlines as last resort
+  if (variations.length === 0) {
+    const separators = text.split(/\n-{3,}\n|\n{4,}/);
+    for (const chunk of separators) {
+      if (chunk.trim().length > 50) {
+        variations.push(chunk.trim());
+      }
+    }
+  }
+  
+  // Take only the requested count
+  const finalVariations = variations.slice(0, count);
+  
+  // If we still don't have enough, generate them one by one
+  if (finalVariations.length < count) {
+    console.log(`Warning: Only got ${finalVariations.length} variations, expected ${count}. Response was not properly formatted.`);
+    return finalVariations.length > 0 ? finalVariations : [text.trim()];
+  }
+  
+  return finalVariations;
 }
 
 // Helper function for quick multi-persona generation
@@ -126,31 +153,49 @@ export async function generateQuickIdea(
 
   // Generate a post for each persona
   for (const persona of personas) {
-    const styleDescription = typeof persona.writingStyle === 'string' 
-      ? persona.writingStyle 
-      : JSON.stringify(persona.writingStyle, null, 2);
+    // Format the style profile in a structured way
+    let styleDescription = '';
+    
+    if (typeof persona.writingStyle === 'string') {
+      styleDescription = persona.writingStyle;
+    } else if (persona.writingStyle && typeof persona.writingStyle === 'object') {
+      const parts = [];
+      if (persona.writingStyle.tone) parts.push(`TONE: ${persona.writingStyle.tone}`);
+      if (persona.writingStyle.structure) parts.push(`STRUCTURE: ${persona.writingStyle.structure}`);
+      if (persona.writingStyle.vocabulary) parts.push(`VOCABULARY: ${persona.writingStyle.vocabulary}`);
+      if (persona.writingStyle.sentenceStyle) parts.push(`SENTENCE STYLE: ${persona.writingStyle.sentenceStyle}`);
+      if (persona.writingStyle.hooks) parts.push(`HOOKS: ${persona.writingStyle.hooks}`);
+      if (persona.writingStyle.cta) parts.push(`CTA STYLE: ${persona.writingStyle.cta}`);
+      if (persona.writingStyle.formatting) parts.push(`FORMATTING: ${persona.writingStyle.formatting}`);
+      if (persona.writingStyle.length) parts.push(`LENGTH: ${persona.writingStyle.length}`);
+      if (persona.writingStyle.tactics) parts.push(`TACTICS: ${persona.writingStyle.tactics}`);
+      
+      styleDescription = parts.length > 0 ? parts.join('\n') : JSON.stringify(persona.writingStyle, null, 2);
+    }
 
     const prompt = `Generate ONE compelling LinkedIn post about: "${idea}"
 
-Writing Style Profile for ${persona.name}:
+WRITING STYLE TO MATCH (${persona.name}):
 ${styleDescription}
 
-Requirements:
+CRITICAL REQUIREMENTS:
 - Create ONE engaging LinkedIn post that matches this writing style
-- Authentically replicate the tone, structure, and vocabulary patterns
-- Make it ready to post without editing
-- Focus on providing value and encouraging engagement
-- Do NOT number the post or add labels like "Variation 1"
+- EXACTLY replicate the formatting style specified above (line breaks, emojis, spacing, bullets, etc.)
+- Apply the tone, structure, vocabulary, and sentence style from the profile
+- Match the specified post length
+- Use the hook style and CTA patterns described
+- Make it ready to copy-paste to LinkedIn
+- Do NOT add labels like "Variation 1" or "Post:" or any meta-text
 
-Generate the post now:`;
+Generate the complete post now:`;
 
     const result = await agent.generate(prompt);
-    const content = result.text;
+    const content = result.text.trim();
     
     posts.push({
       personaId: persona.id,
       personaName: persona.name,
-      content: content.trim(),
+      content,
     });
   }
 
