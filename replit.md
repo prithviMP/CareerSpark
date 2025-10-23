@@ -70,8 +70,9 @@ Preferred communication style: Simple, everyday language.
   - `contentValidatorTool`: Validates posts against LinkedIn best practices
 - **OpenRouter Integration**: Using OpenRouter API to access free AI models
   - Provider: `@ai-sdk/openai` with custom baseURL pointing to OpenRouter
-  - Model: `google/gemini-2.0-flash-exp:free` (free tier with tool support)
+  - Model: `deepseek/deepseek-chat-v3-0324:free` (free tier with tool support)
   - Cost-effective solution with 50 requests/day limit (free tier)
+  - DeepSeek known for high-quality coding and content generation
 - Prompt engineering for authentic voice replication
 
 ### Data Storage
@@ -97,8 +98,8 @@ Preferred communication style: Simple, everyday language.
 
 **AI Services**
 - **OpenRouter API**: Gateway for accessing multiple AI models with single API key
-  - Currently using: `google/gemini-2.0-flash-exp:free` (free tier)
-  - Supports 110+ models from various providers (OpenAI, Anthropic, Google, Meta, etc.)
+  - Currently using: `deepseek/deepseek-chat-v3-0324:free` (free tier)
+  - Supports 110+ models from various providers (OpenAI, Anthropic, Google, Meta, DeepSeek, etc.)
   - Free tier: 50 requests/day, 20 requests/minute
 - **Mastra AI Framework**: Agent orchestration and tool management
 
@@ -132,18 +133,20 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (October 2025)
 
-### OpenRouter Integration (October 23, 2025)
-- **Free AI Model Access**: Migrated from Google Gemini API to OpenRouter for cost-effective AI generation
-- **Implementation**: Using `createOpenAI` from `@ai-sdk/openai` with custom baseURL
-- **Model Selection**: `google/gemini-2.0-flash-exp:free` - supports tool calling for Mastra agents
+### DeepSeek Integration (October 23, 2025)
+- **Free AI Model Access**: Using DeepSeek through OpenRouter for high-quality, cost-effective AI generation
+- **Implementation**: Using `createOpenAI` from `@ai-sdk/openai` with custom baseURL to OpenRouter
+- **Model Selection**: `deepseek/deepseek-chat-v3-0324:free` - supports tool calling for Mastra agents
 - **Benefits**: 
   - Zero API costs with free tier (50 requests/day)
-  - Access to 110+ models through single API
-  - Easy model switching without code changes
+  - DeepSeek highly rated for coding and content generation tasks
+  - Access to 110+ models through OpenRouter - easy to switch anytime
+  - No code changes needed to try different models
 - **Technical Details**:
   - All three agents updated: PersonaAnalyzer, ContentGenerator, QuickGenerator
   - Avoided dependency conflicts by using existing AI SDK packages
   - Maintained backward compatibility with existing tool integrations
+- **Previous iterations**: Google Gemini API → OpenRouter with Gemini → DeepSeek via OpenRouter
 
 ### Dashboard Dynamic Data (October 23, 2025)
 - **Real-time Stats**: Dashboard now displays actual data from backend APIs
