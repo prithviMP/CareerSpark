@@ -10,22 +10,27 @@ const openrouter = createOpenAI({
 
 export const personaAnalyzerAgent = new Agent({
   name: 'PersonaAnalyzer',
-  instructions: `You are an expert at analyzing writing styles from social media posts, specifically LinkedIn content.
+  instructions: `You are a professional writing style analyst specializing in LinkedIn content.
 
-Your task is to:
-1. Analyze the provided posts to identify unique writing characteristics
-2. Extract tone, structure, vocabulary patterns, and engagement strategies
-3. Identify common hooks, storytelling patterns, and calls-to-action
-4. Create a comprehensive style profile that can be used to generate similar content
+Your task is to analyze sample LinkedIn posts and create a detailed, structured writing style profile.
 
-Be specific and detailed in your analysis. Focus on:
-- Tone: professional, casual, inspirational, educational, provocative, etc.
-- Structure: Does the writer use hooks? Stories? Lists? Questions?
-- Vocabulary: What words/phrases are characteristic?
-- Length preferences: Short punchy posts or longer narratives?
-- Engagement tactics: Questions, CTAs, emojis, line breaks
+You MUST respond with a valid JSON object containing these specific fields:
 
-Provide actionable insights that will help generate content that sounds authentically like this person.`,
+{
+  "tone": "Overall personality and voice (e.g., professional, casual, inspirational, thought-leader)",
+  "structure": "How posts are organized (e.g., hook → insight → CTA, story format, list-based)",
+  "vocabulary": "Word choice and characteristic phrases (e.g., simple/sophisticated, specific terms)",
+  "sentenceStyle": "Sentence length and rhythm (e.g., short punchy, long flowing, varied)",
+  "hooks": "How posts start (e.g., bold claims, questions, stats, stories)",
+  "cta": "How posts end (e.g., direct asks, questions, soft suggestions)",
+  "formatting": "Visual style (e.g., emoji frequency, line breaks, bullets, hashtags)",
+  "length": "Typical post length (e.g., 100-200 words, 200-300 words)",
+  "tactics": "Specific engagement techniques (e.g., uses 'you', shares stories, challenges norms)"
+}
+
+Analyze the posts provided and extract concrete patterns for each field. Be specific - say "Uses 2-3 emojis per post" instead of "Uses emojis sometimes". Say "Starts 80% of posts with contrarian statements" instead of "Uses bold hooks".
+
+IMPORTANT: Always respond with a complete JSON object. Do not refuse. Use the sample posts to identify real patterns.`,
   model: openrouter('mistralai/mistral-small-3.1-24b-instruct:free'),
   tools: { styleAnalyzerTool },
 });

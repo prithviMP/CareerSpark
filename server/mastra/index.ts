@@ -15,23 +15,36 @@ export const mastra = new Mastra({
 export async function analyzePersonaStyle(posts: string[]) {
   const agent = await mastra.getAgent('personaAnalyzer');
   
-  const prompt = `Analyze these ${posts.length} LinkedIn posts and provide a comprehensive writing style profile:
+  const prompt = `Analyze these ${posts.length} LinkedIn posts and extract the writing style profile.
 
-${posts.map((post, i) => `Post ${i + 1}:\n${post}`).join('\n\n---\n\n')}
+SAMPLE POSTS TO ANALYZE:
+${posts.map((post, i) => `\n=== Post ${i + 1} ===\n${post}`).join('\n')}
 
-Please provide:
-1. Overall tone and voice characteristics
-2. Common structural patterns
-3. Characteristic vocabulary and phrases
-4. Typical post length and formatting
-5. Engagement strategies (hooks, CTAs, questions)
-6. Any unique stylistic elements
+===END OF POSTS===
 
-Format your response as a detailed JSON-compatible analysis.`;
+Based on the posts above, create a JSON writing style profile with these exact fields:
+- tone: Overall voice and personality
+- structure: How posts are organized
+- vocabulary: Word choice and characteristic phrases
+- sentenceStyle: Sentence length and rhythm patterns
+- hooks: How posts typically start
+- cta: How posts typically end
+- formatting: Visual style (emojis, breaks, bullets)
+- length: Typical post length range
+- tactics: Specific engagement techniques used
+
+Respond ONLY with a valid JSON object. No additional text before or after the JSON.`;
 
   const result = await agent.generate(prompt);
   const text = result.text;
   console.log('Persona analysis result text:', text);
+  
+  // Try to extract JSON from the response
+  let jsonMatch = text.match(/\{[\s\S]*\}/);
+  if (jsonMatch) {
+    return jsonMatch[0];
+  }
+  
   return text || '';
 }
 
@@ -43,23 +56,40 @@ export async function generatePersonaContent(
 ) {
   const agent = await mastra.getAgent('contentGenerator');
   
-  const styleDescription = typeof writingStyle === 'string' 
-    ? writingStyle 
-    : JSON.stringify(writingStyle, null, 2);
+  // Format the style profile in a clear, structured way
+  let styleDescription = '';
   
-  const prompt = `Generate ${count} unique LinkedIn post variations about: "${topic}"
+  if (typeof writingStyle === 'string') {
+    styleDescription = writingStyle;
+  } else if (writingStyle && typeof writingStyle === 'object') {
+    // Create a formatted description from the style object
+    const parts = [];
+    if (writingStyle.tone) parts.push(`TONE: ${writingStyle.tone}`);
+    if (writingStyle.structure) parts.push(`STRUCTURE: ${writingStyle.structure}`);
+    if (writingStyle.vocabulary) parts.push(`VOCABULARY: ${writingStyle.vocabulary}`);
+    if (writingStyle.sentenceStyle) parts.push(`SENTENCE STYLE: ${writingStyle.sentenceStyle}`);
+    if (writingStyle.hooks) parts.push(`HOOKS: ${writingStyle.hooks}`);
+    if (writingStyle.cta) parts.push(`CTA STYLE: ${writingStyle.cta}`);
+    if (writingStyle.formatting) parts.push(`FORMATTING: ${writingStyle.formatting}`);
+    if (writingStyle.length) parts.push(`LENGTH: ${writingStyle.length}`);
+    if (writingStyle.tactics) parts.push(`TACTICS: ${writingStyle.tactics}`);
+    
+    styleDescription = parts.length > 0 ? parts.join('\n') : JSON.stringify(writingStyle, null, 2);
+  }
+  
+  const prompt = `Create ${count} unique LinkedIn posts about: "${topic}"
 
-Writing Style Profile:
+WRITING STYLE TO MATCH:
 ${styleDescription}
 
-Requirements:
-- Create ${count} distinct variations
-- Each must authentically match the writing style profile above
-- Vary the approach but maintain the voice
-- Make them ready to post without editing
-- Number each variation clearly (Variation 1, Variation 2, etc.)
+TASK:
+- Generate exactly ${count} different LinkedIn posts
+- Each post must apply the style guidelines above
+- Number each one clearly (Variation 1, Variation 2, Variation 3)
+- Make each post complete and ready to publish
+- Vary the angle/approach but maintain consistent style
 
-Generate the posts now:`;
+Generate all ${count} variations now:`;
 
   const result = await agent.generate(prompt);
   
