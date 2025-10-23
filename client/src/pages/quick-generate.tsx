@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Sparkles, RefreshCw, Eye, EyeOff, Copy, Check, Save } from "lucide-react";
+import { Sparkles, RefreshCw, Copy, Check, Save } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { LinkedInPreview } from "@/components/linkedin-preview";
@@ -20,7 +20,6 @@ interface QuickPost {
 export default function QuickGenerate() {
   const [idea, setIdea] = useState("");
   const [posts, setPosts] = useState<QuickPost[]>([]);
-  const [previewMode, setPreviewMode] = useState<{ [key: string]: boolean }>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const { toast } = useToast();
   const [, setLocation] = useLocation();
@@ -41,7 +40,6 @@ export default function QuickGenerate() {
     onSuccess: (data) => {
       if (data.posts && Array.isArray(data.posts)) {
         setPosts(data.posts);
-        setPreviewMode({}); // Reset preview mode
         toast({
           title: "Posts generated!",
           description: `Created ${data.posts.length} posts across your personas`,
@@ -187,33 +185,9 @@ export default function QuickGenerate() {
                 <Card key={post.personaId} data-testid={`card-quick-post-${index}`}>
                   <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3">
                     <CardTitle className="text-base">{post.personaName}</CardTitle>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setPreviewMode(prev => ({ ...prev, [post.personaId]: !prev[post.personaId] }))}
-                      data-testid={`button-toggle-preview-${index}`}
-                    >
-                      {previewMode[post.personaId] ? (
-                        <>
-                          <EyeOff className="h-4 w-4 mr-2" />
-                          Hide Preview
-                        </>
-                      ) : (
-                        <>
-                          <Eye className="h-4 w-4 mr-2" />
-                          LinkedIn Preview
-                        </>
-                      )}
-                    </Button>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    {previewMode[post.personaId] ? (
-                      <LinkedInPreview content={post.content} />
-                    ) : (
-                      <div className="bg-muted/50 rounded-lg p-4 min-h-32 whitespace-pre-wrap" data-testid={`text-post-content-${index}`}>
-                        {post.content}
-                      </div>
-                    )}
+                    <LinkedInPreview content={post.content} />
                     
                     <div className="flex gap-2 flex-wrap">
                       <Button 

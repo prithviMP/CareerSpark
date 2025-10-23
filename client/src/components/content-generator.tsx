@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Sparkles, Copy, RefreshCw, Check, Eye, EyeOff } from "lucide-react";
+import { Sparkles, Copy, RefreshCw, Check } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { LinkedInPreview } from "@/components/linkedin-preview";
@@ -20,7 +20,6 @@ export function ContentGenerator({ personas = [] }: ContentGeneratorProps) {
   const [selectedPersona, setSelectedPersona] = useState("");
   const [variations, setVariations] = useState<string[]>([]);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
-  const [previewMode, setPreviewMode] = useState<{ [key: number]: boolean }>({});
   const { toast } = useToast();
 
   // Generate content mutation
@@ -35,7 +34,6 @@ export function ContentGenerator({ personas = [] }: ContentGeneratorProps) {
     onSuccess: (data) => {
       if (data.variations && Array.isArray(data.variations)) {
         setVariations(data.variations);
-        setPreviewMode({}); // Reset preview mode to default (text view)
         toast({
           title: "Content generated!",
           description: `Created ${data.variations.length} variations`,
@@ -214,36 +212,7 @@ export function ContentGenerator({ personas = [] }: ContentGeneratorProps) {
               </TabsList>
               {variations.map((content, index) => (
                 <TabsContent key={index} value={index.toString()} className="mt-4 space-y-4">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-end">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setPreviewMode(prev => ({ ...prev, [index]: !prev[index] }))}
-                        data-testid={`button-toggle-preview-${index}`}
-                      >
-                        {previewMode[index] ? (
-                          <>
-                            <EyeOff className="h-4 w-4 mr-2" />
-                            Hide Preview
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="h-4 w-4 mr-2" />
-                            LinkedIn Preview
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                    
-                    {previewMode[index] ? (
-                      <LinkedInPreview content={content} />
-                    ) : (
-                      <div className="bg-muted/50 rounded-lg p-4 min-h-32 whitespace-pre-wrap" data-testid={`text-variation-${index}`}>
-                        {content}
-                      </div>
-                    )}
-                  </div>
+                  <LinkedInPreview content={content} />
                   
                   <div className="flex gap-2 flex-wrap">
                     <Button 
