@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertPersonaSchema, insertPostSchema } from "@shared/schema";
-import { analyzePersonaStyle, generatePersonaContent, generateQuickIdea } from "./mastra";
+import { analyzePersonaStyle, generatePersonaContent, generateQuickIdea, generateContentIdeas } from "./mastra";
 import { 
   getLinkedInAuthUrl, 
   exchangeCodeForToken, 
@@ -570,6 +570,173 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Analytics not found" });
       }
       res.json(analyticsData);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // Content Ideas API
+  app.get("/api/ideas", async (_req, res) => {
+    try {
+      // Check if we have recent ideas (last 24 hours)
+      let ideas = await storage.getRecentIdeas(24);
+
+      // If no recent ideas, generate new ones
+      if (ideas.length === 0) {
+        const personas = await storage.getAllPersonas();
+        const readyPersonas = personas.filter(p => p.status === 'ready');
+
+        if (readyPersonas.length === 0) {
+          return res.json({ ideas: [], message: 'No ready personas found' });
+        }
+
+        // Get past topics to avoid repetition
+        const allPosts = await storage.getAllPosts();
+        const pastTopics = allPosts.map(p => p.topic);
+
+        // Generate new ideas using AI
+        const generatedIdeas = await generateContentIdeas(
+          readyPersonas.map(p => ({
+            id: p.id,
+            name: p.name,
+            writingStyle: p.writingStyle
+          })),
+          pastTopics
+        );
+
+        // Find matching persona IDs for ideas
+        const ideasWithPersonaIds = generatedIdeas.map((idea: any) => {
+          const targetPersona = idea.targetPersonaName
+            ? readyPersonas.find(p => p.name === idea.targetPersonaName)
+            : null;
+
+          return {
+            ideaText: idea.ideaText,
+            category: idea.category,
+            reasoning: idea.reasoning || '',
+            targetPersonaId: targetPersona?.id || null,
+            used: 'false',
+          };
+        });
+
+        // Save to database
+        ideas = await storage.createIdeas(ideasWithPersonaIds);
+      }
+
+      res.json({ ideas });
+    } catch (error: any) {
+      console.error('Error fetching/generating ideas:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/ideas/generate", async (_req, res) => {
+    try {
+      const personas = await storage.getAllPersonas();
+      const readyPersonas = personas.filter(p => p.status === 'ready');
+
+      if (readyPersonas.length === 0) {
+        return res.status(400).json({ error: 'No ready personas found. Create personas first.' });
+      }
+
+      // Get past topics to avoid repetition
+      const allPosts = await storage.getAllPosts();
+      const pastTopics = allPosts.map(p => p.topic);
+
+      // Generate new ideas using AI
+      const generatedIdeas = await generateContentIdeas(
+        readyPersonas.map(p => ({
+          id: p.id,
+          name: p.name,
+          writingStyle: p.writingStyle
+        })),
+        pastTopics
+      );
+
+      // Find matching persona IDs for ideas
+      const ideasWithPersonaIds = generatedIdeas.map((idea: any) => {
+        const targetPersona = idea.targetPersonaName
+          ? readyPersonas.find(p => p.name === idea.targetPersonaName)
+          : null;
+
+        return {
+          ideaText: idea.ideaText,
+          category: idea.category,
+          reasoning: idea.reasoning || '',
+          targetPersonaId: targetPersona?.id || null,
+          used: 'false',
+        };
+      });
+
+      // Save to database
+      const ideas = await storage.createIdeas(ideasWithPersonaIds);
+
+      res.json({ ideas, count: ideas.length });
+    } catch (error: any) {
+      console.error('Error generating ideas:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/ideas/refresh", async (_req, res) => {
+    try {
+      // Delete old ideas (older than 24 hours)
+      await storage.deleteOldIdeas(24);
+
+      // Generate fresh ideas
+      const personas = await storage.getAllPersonas();
+      const readyPersonas = personas.filter(p => p.status === 'ready');
+
+      if (readyPersonas.length === 0) {
+        return res.status(400).json({ error: 'No ready personas found. Create personas first.' });
+      }
+
+      // Get past topics to avoid repetition
+      const allPosts = await storage.getAllPosts();
+      const pastTopics = allPosts.map(p => p.topic);
+
+      // Generate new ideas using AI
+      const generatedIdeas = await generateContentIdeas(
+        readyPersonas.map(p => ({
+          id: p.id,
+          name: p.name,
+          writingStyle: p.writingStyle
+        })),
+        pastTopics
+      );
+
+      // Find matching persona IDs for ideas
+      const ideasWithPersonaIds = generatedIdeas.map((idea: any) => {
+        const targetPersona = idea.targetPersonaName
+          ? readyPersonas.find(p => p.name === idea.targetPersonaName)
+          : null;
+
+        return {
+          ideaText: idea.ideaText,
+          category: idea.category,
+          reasoning: idea.reasoning || '',
+          targetPersonaId: targetPersona?.id || null,
+          used: 'false',
+        };
+      });
+
+      // Save to database
+      const ideas = await storage.createIdeas(ideasWithPersonaIds);
+
+      res.json({ ideas, count: ideas.length, message: 'Ideas refreshed successfully' });
+    } catch (error: any) {
+      console.error('Error refreshing ideas:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  app.post("/api/ideas/:id/use", async (req, res) => {
+    try {
+      const idea = await storage.markIdeaAsUsed(req.params.id);
+      if (!idea) {
+        return res.status(404).json({ error: 'Idea not found' });
+      }
+      res.json(idea);
     } catch (error: any) {
       res.status(500).json({ error: error.message });
     }

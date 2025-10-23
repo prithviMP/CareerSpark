@@ -1,4 +1,4 @@
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, gte, and } from "drizzle-orm";
 import { db } from "./db";
 import {
   type User,
@@ -9,10 +9,13 @@ import {
   type InsertPost,
   type Analytics,
   type InsertAnalytics,
+  type ContentIdea,
+  type InsertContentIdea,
   users,
   personas,
   posts,
   analytics,
+  contentIdeas,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -40,6 +43,13 @@ export interface IStorage {
   getAnalytics(postId: string): Promise<Analytics | undefined>;
   getAllAnalytics(): Promise<Analytics[]>;
   createAnalytics(analytics: InsertAnalytics): Promise<Analytics>;
+
+  // Content Ideas methods
+  getRecentIdeas(hoursAgo?: number): Promise<ContentIdea[]>;
+  createIdea(idea: InsertContentIdea): Promise<ContentIdea>;
+  createIdeas(ideas: InsertContentIdea[]): Promise<ContentIdea[]>;
+  markIdeaAsUsed(id: string): Promise<ContentIdea | undefined>;
+  deleteOldIdeas(hoursAgo: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -146,6 +156,45 @@ export class DatabaseStorage implements IStorage {
   async createAnalytics(analyticsData: InsertAnalytics): Promise<Analytics> {
     const result = await db.insert(analytics).values(analyticsData).returning();
     return result[0];
+  }
+
+  // Content Ideas methods
+  async getRecentIdeas(hoursAgo: number = 24): Promise<ContentIdea[]> {
+    const cutoffTime = new Date();
+    cutoffTime.setHours(cutoffTime.getHours() - hoursAgo);
+    
+    return db
+      .select()
+      .from(contentIdeas)
+      .where(gte(contentIdeas.generatedAt, cutoffTime))
+      .orderBy(desc(contentIdeas.generatedAt));
+  }
+
+  async createIdea(idea: InsertContentIdea): Promise<ContentIdea> {
+    const result = await db.insert(contentIdeas).values(idea).returning();
+    return result[0];
+  }
+
+  async createIdeas(ideas: InsertContentIdea[]): Promise<ContentIdea[]> {
+    if (ideas.length === 0) return [];
+    const result = await db.insert(contentIdeas).values(ideas).returning();
+    return result;
+  }
+
+  async markIdeaAsUsed(id: string): Promise<ContentIdea | undefined> {
+    const result = await db
+      .update(contentIdeas)
+      .set({ used: 'true' })
+      .where(eq(contentIdeas.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteOldIdeas(hoursAgo: number): Promise<void> {
+    const cutoffTime = new Date();
+    cutoffTime.setHours(cutoffTime.getHours() - hoursAgo);
+    
+    await db.delete(contentIdeas).where(gte(contentIdeas.generatedAt, cutoffTime));
   }
 }
 
