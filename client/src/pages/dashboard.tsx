@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { TrendingUp, Users, Calendar, BarChart3 } from "lucide-react";
 import { StatCard } from "@/components/stat-card";
 import { PostCard } from "@/components/post-card";
@@ -6,10 +7,43 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { OnboardingTour } from "@/components/onboarding-tour";
 import { useLocation } from "wouter";
+import type { Post, Persona } from "@/../../shared/schema";
+
+interface AnalyticsData {
+  totals: {
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+  };
+  avgEngagement: string;
+  postCount: number;
+  analytics: Array<{
+    id: string;
+    postId: string;
+    views: number;
+    likes: number;
+    comments: number;
+    shares: number;
+    engagementRate: number;
+  }>;
+}
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
   const [showOnboarding, setShowOnboarding] = useState(false);
+
+  const { data: posts = [], isLoading: postsLoading } = useQuery<Post[]>({
+    queryKey: ['/api/posts'],
+  });
+
+  const { data: personas = [], isLoading: personasLoading } = useQuery<Persona[]>({
+    queryKey: ['/api/personas'],
+  });
+
+  const { data: analytics, isLoading: analyticsLoading } = useQuery<AnalyticsData>({
+    queryKey: ['/api/analytics'],
+  });
 
   useEffect(() => {
     // Show onboarding for first-time users
@@ -22,22 +56,29 @@ export default function Dashboard() {
   const handleOnboardingComplete = () => {
     localStorage.setItem('hasSeenOnboarding', 'true');
   };
-  //todo: remove mock functionality
-  const mockPosts = [
-    {
-      id: '1',
-      content: 'The future of AI isn\'t just about technology—it\'s about how we integrate it into our daily workflows to create meaningful impact. Here are my top 3 insights... 🚀',
-      status: 'scheduled' as const,
-      personaName: 'Dan Cook',
-      scheduledFor: 'Today at 2:00 PM'
-    },
-    {
-      id: '2',
-      content: 'I\'ve been thinking a lot about product leadership lately. The key to success is understanding that innovation starts with asking the right questions.',
-      status: 'draft' as const,
-      personaName: 'Sarah Chen',
-    },
-  ];
+
+  const isLoading = postsLoading || personasLoading || analyticsLoading;
+
+  // Calculate stats from real data
+  const publishedPosts = posts.filter(p => p.status === 'published');
+  const scheduledPosts = posts.filter(p => p.status === 'scheduled');
+  const readyPersonas = personas.filter(p => p.status === 'ready');
+  
+  // Get upcoming scheduled posts (sorted by scheduled time)
+  const upcomingPosts = scheduledPosts
+    .filter(p => p.scheduledFor)
+    .sort((a, b) => new Date(a.scheduledFor!).getTime() - new Date(b.scheduledFor!).getTime())
+    .slice(0, 3);
+
+  // Format engagement number
+  const formatEngagement = (num: number) => {
+    if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
+    return num.toString();
+  };
+
+  const totalEngagement = analytics?.totals 
+    ? analytics.totals.likes + analytics.totals.comments + analytics.totals.shares
+    : 0;
 
   return (
     <div className="space-y-6">
@@ -49,29 +90,27 @@ export default function Dashboard() {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Total Posts"
-          value="24"
-          description="Published this month"
+          value={isLoading ? "..." : publishedPosts.length.toString()}
+          description="Published in total"
           icon={TrendingUp}
-          trend={{ value: 12, isPositive: true }}
         />
         <StatCard
           title="Personas"
-          value="3"
+          value={isLoading ? "..." : readyPersonas.length.toString()}
           description="Ready to use"
           icon={Users}
         />
         <StatCard
           title="Scheduled"
-          value="8"
+          value={isLoading ? "..." : scheduledPosts.length.toString()}
           description="Posts in queue"
           icon={Calendar}
         />
         <StatCard
           title="Engagement"
-          value="2.4K"
+          value={isLoading ? "..." : formatEngagement(totalEngagement)}
           description="Total interactions"
           icon={BarChart3}
-          trend={{ value: 8, isPositive: true }}
         />
       </div>
 
@@ -79,18 +118,38 @@ export default function Dashboard() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
             <CardTitle>Upcoming Posts</CardTitle>
-            <Button variant="outline" size="sm" data-testid="button-view-all">View All</Button>
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => setLocation('/posts')}
+              data-testid="button-view-all"
+            >
+              View All
+            </Button>
           </CardHeader>
           <CardContent className="space-y-4">
-            {mockPosts.map((post) => (
-              <PostCard
-                key={post.id}
-                {...post}
-                onEdit={(id) => console.log('Edit', id)}
-                onDelete={(id) => console.log('Delete', id)}
-                onPublish={(id) => console.log('Publish', id)}
-              />
-            ))}
+            {isLoading ? (
+              <p className="text-sm text-muted-foreground">Loading posts...</p>
+            ) : upcomingPosts.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No upcoming scheduled posts</p>
+            ) : (
+              upcomingPosts.map((post) => {
+                const persona = personas.find(p => p.id === post.personaId);
+                return (
+                  <PostCard
+                    key={post.id}
+                    id={post.id}
+                    content={post.content}
+                    status={post.status as 'draft' | 'published' | 'scheduled' | 'failed'}
+                    personaName={persona?.name || 'Unknown'}
+                    scheduledFor={post.scheduledFor ? new Date(post.scheduledFor).toLocaleString() : undefined}
+                    onEdit={(id) => setLocation(`/posts?edit=${id}`)}
+                    onDelete={(id) => console.log('Delete', id)}
+                    onPublish={(id) => console.log('Publish', id)}
+                  />
+                );
+              })
+            )}
           </CardContent>
         </Card>
 
