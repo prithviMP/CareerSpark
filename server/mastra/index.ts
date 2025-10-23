@@ -2,12 +2,14 @@ import { Mastra } from '@mastra/core';
 import { personaAnalyzerAgent } from './agents/persona-analyzer.agent';
 import { contentGeneratorAgent } from './agents/content-generator.agent';
 import { quickGeneratorAgent } from './agents/quick-generator.agent';
+import { ideasGeneratorAgent } from './agents/ideas-generator.agent';
 
 export const mastra = new Mastra({
   agents: { 
     personaAnalyzer: personaAnalyzerAgent,
     contentGenerator: contentGeneratorAgent,
     quickGenerator: quickGeneratorAgent,
+    ideasGenerator: ideasGeneratorAgent,
   },
 });
 
@@ -200,4 +202,83 @@ Generate the complete post now:`;
   }
 
   return posts;
+}
+
+// Helper function to generate daily content ideas
+export async function generateContentIdeas(
+  personas: Array<{ id: string; name: string; writingStyle: any }>,
+  pastTopics: string[] = []
+) {
+  const agent = await mastra.getAgent('ideasGenerator');
+  
+  // Build context about personas
+  const personaContext = personas.map(p => {
+    const style = p.writingStyle;
+    const expertise = style?.tone || style?.tactics || 'professional content';
+    return `- ${p.name}: ${expertise}`;
+  }).join('\n');
+
+  // Build context about past topics
+  const pastContext = pastTopics.length > 0 
+    ? `\n\nPAST TOPICS TO AVOID REPEATING:\n${pastTopics.slice(-20).map(t => `- ${t}`).join('\n')}`
+    : '';
+
+  const prompt = `Generate 7-10 fresh, diverse LinkedIn post ideas for a user with these personas:
+
+PERSONAS:
+${personaContext}
+${pastContext}
+
+Based on these personas and LinkedIn best practices, generate ${personas.length >= 3 ? '10' : '7-8'} diverse post ideas.
+
+REQUIREMENTS:
+- Include ideas across ALL categories (trending, thought_leadership, personal_story, industry_insight, engagement, tutorial)
+- Make ideas SPECIFIC and actionable
+- Match some ideas to specific personas when there's a clear fit
+- Ensure variety - no two ideas should be similar
+- Consider current LinkedIn trends and engagement patterns
+- Avoid repeating the past topics listed above
+
+Respond with a JSON array of idea objects only. No additional text.`;
+
+  const result = await agent.generate(prompt);
+  const text = result.text;
+  console.log('Ideas generation result:', text);
+  
+  // Extract JSON array from the response
+  try {
+    // Try to find JSON array in the response
+    const jsonMatch = text.match(/\[\s*\{[\s\S]*\}\s*\]/);
+    if (jsonMatch) {
+      const ideas = JSON.parse(jsonMatch[0]);
+      return ideas;
+    }
+    
+    // If no match, try parsing the whole response
+    return JSON.parse(text);
+  } catch (error) {
+    console.error('Failed to parse ideas response:', error);
+    console.error('Raw response:', text);
+    // Return fallback ideas if parsing fails
+    return [
+      {
+        ideaText: "Share a recent challenge you overcame and the key insight that changed everything",
+        category: "personal_story",
+        reasoning: "Personal stories build authentic connections and drive 2x engagement",
+        targetPersonaName: personas[0]?.name || null,
+      },
+      {
+        ideaText: "Ask: What's the most counterintuitive lesson you've learned in your career?",
+        category: "engagement",
+        reasoning: "Question posts spark discussion and drive 3x more comments",
+        targetPersonaName: null,
+      },
+      {
+        ideaText: "Share a 3-step framework you use to solve a common problem in your industry",
+        category: "tutorial",
+        reasoning: "Actionable frameworks have the highest save and share rate",
+        targetPersonaName: personas[1]?.name || personas[0]?.name || null,
+      }
+    ];
+  }
 }

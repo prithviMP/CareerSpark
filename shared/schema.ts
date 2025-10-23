@@ -92,3 +92,22 @@ export const insertAnalyticsSchema = createInsertSchema(analytics).omit({
 
 export type InsertAnalytics = z.infer<typeof insertAnalyticsSchema>;
 export type Analytics = typeof analytics.$inferSelect;
+
+// Content Ideas table - AI-generated daily post ideas
+export const contentIdeas = pgTable("content_ideas", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ideaText: text("idea_text").notNull(),
+  category: text("category").notNull(), // 'trending' | 'thought_leadership' | 'personal_story' | 'industry_insight' | 'engagement' | 'tutorial'
+  targetPersonaId: varchar("target_persona_id").references(() => personas.id, { onDelete: 'cascade' }), // optional - specific persona suggestion
+  reasoning: text("reasoning"), // why this idea is good (for UI tooltip)
+  generatedAt: timestamp("generated_at").notNull().defaultNow(),
+  used: text("used").notNull().default('false'), // 'true' | 'false' - track if user used this idea
+});
+
+export const insertContentIdeaSchema = createInsertSchema(contentIdeas).omit({
+  id: true,
+  generatedAt: true,
+});
+
+export type InsertContentIdea = z.infer<typeof insertContentIdeaSchema>;
+export type ContentIdea = typeof contentIdeas.$inferSelect;
