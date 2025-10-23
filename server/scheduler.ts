@@ -1,11 +1,14 @@
 import { storage } from "./storage";
 import { publishToLinkedIn } from "./linkedin/posting";
 import { refreshLinkedInToken, shouldRefreshToken } from "./linkedin/oauth";
+import { generateContentIdeas } from "./mastra";
 
 // Simple in-memory job scheduler
 // In production, use a robust solution like Bull, Agenda, or node-cron with Redis
 
 let schedulerInterval: NodeJS.Timeout | null = null;
+let ideasSchedulerInterval: NodeJS.Timeout | null = null;
+let lastIdeasRefresh: Date | null = null;
 
 export async function checkScheduledPosts() {
   try {
@@ -136,6 +139,99 @@ export function stopScheduler() {
   if (schedulerInterval) {
     clearInterval(schedulerInterval);
     schedulerInterval = null;
-    console.log('Scheduler stopped');
+    console.log('Post scheduler stopped');
   }
+  if (ideasSchedulerInterval) {
+    clearInterval(ideasSchedulerInterval);
+    ideasSchedulerInterval = null;
+    console.log('Ideas scheduler stopped');
+  }
+}
+
+// Daily content ideas refresh
+export async function checkAndRefreshIdeas() {
+  try {
+    const now = new Date();
+    
+    // Check if we need to refresh ideas (once per day)
+    if (lastIdeasRefresh) {
+      const hoursSinceLastRefresh = (now.getTime() - lastIdeasRefresh.getTime()) / (1000 * 60 * 60);
+      if (hoursSinceLastRefresh < 24) {
+        return; // Not time to refresh yet
+      }
+    }
+
+    console.log('Checking if content ideas need daily refresh...');
+
+    // Check if we have recent ideas (last 24 hours)
+    const recentIdeas = await storage.getRecentIdeas(24);
+    
+    // If no recent ideas, or it's been 24+ hours, generate fresh ones
+    if (recentIdeas.length === 0 || !lastIdeasRefresh) {
+      console.log('Generating daily content ideas...');
+      
+      const personas = await storage.getAllPersonas();
+      const readyPersonas = personas.filter(p => p.status === 'ready');
+
+      if (readyPersonas.length === 0) {
+        console.log('No ready personas found, skipping ideas generation');
+        return;
+      }
+
+      // Get past topics to avoid repetition
+      const allPosts = await storage.getAllPosts();
+      const pastTopics = allPosts.map(p => p.topic);
+
+      // Generate new ideas using AI
+      const generatedIdeas = await generateContentIdeas(
+        readyPersonas.map(p => ({
+          id: p.id,
+          name: p.name,
+          writingStyle: p.writingStyle
+        })),
+        pastTopics
+      );
+
+      // Find matching persona IDs for ideas
+      const ideasWithPersonaIds = generatedIdeas.map((idea: any) => {
+        const targetPersona = idea.targetPersonaName
+          ? readyPersonas.find(p => p.name === idea.targetPersonaName)
+          : null;
+
+        return {
+          ideaText: idea.ideaText,
+          category: idea.category,
+          reasoning: idea.reasoning || '',
+          targetPersonaId: targetPersona?.id || null,
+          used: 'false',
+        };
+      });
+
+      // Delete old ideas first
+      await storage.deleteOldIdeas(24);
+
+      // Save new ideas to database
+      const savedIdeas = await storage.createIdeas(ideasWithPersonaIds);
+      
+      lastIdeasRefresh = now;
+      console.log(`Successfully generated ${savedIdeas.length} fresh content ideas`);
+    }
+  } catch (error) {
+    console.error('Error refreshing content ideas:', error);
+  }
+}
+
+export function startIdeasScheduler() {
+  if (ideasSchedulerInterval) {
+    console.log('Ideas scheduler already running');
+    return;
+  }
+
+  console.log('Starting daily content ideas scheduler...');
+  
+  // Check for ideas refresh every hour (but only refresh every 24 hours)
+  ideasSchedulerInterval = setInterval(checkAndRefreshIdeas, 60 * 60 * 1000);
+  
+  // Run immediately on start
+  checkAndRefreshIdeas();
 }
