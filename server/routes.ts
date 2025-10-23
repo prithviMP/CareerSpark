@@ -12,6 +12,7 @@ import {
 } from "./linkedin/oauth";
 import { publishToLinkedIn, getLinkedInMemberUrn } from "./linkedin/posting";
 import { createOAuthState, verifyOAuthState } from "./linkedin/oauth-state";
+import { scrapeLinkedInPosts } from "./services/linkedin-scraper";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // LinkedIn OAuth Routes (Secure with state verification)
@@ -195,6 +196,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       res.json(persona);
     } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
+  // LinkedIn Profile Scraping
+  app.post("/api/scrape-linkedin", async (req, res) => {
+    try {
+      const { profileUrl } = req.body;
+
+      if (!profileUrl) {
+        return res.status(400).json({ error: "profileUrl is required" });
+      }
+
+      const scraperResponse = await scrapeLinkedInPosts(profileUrl);
+
+      if (!scraperResponse.posts || scraperResponse.posts.length === 0) {
+        return res.status(404).json({ 
+          error: "No posts found for this profile. The profile may be private or have no public posts." 
+        });
+      }
+
+      // Extract just the text from posts
+      const posts = scraperResponse.posts.map(post => post.text);
+
+      res.json({
+        posts,
+        profileName: scraperResponse.profileName,
+        profileHeadline: scraperResponse.profileHeadline,
+        totalPosts: posts.length
+      });
+    } catch (error: any) {
+      console.error('Scraping error:', error);
       res.status(500).json({ error: error.message });
     }
   });

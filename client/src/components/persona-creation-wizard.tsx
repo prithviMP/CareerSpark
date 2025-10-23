@@ -19,6 +19,7 @@ interface PersonaCreationWizardProps {
 export function PersonaCreationWizard({ open, onOpenChange, onComplete }: PersonaCreationWizardProps) {
   const [step, setStep] = useState(1);
   const [isCreating, setIsCreating] = useState(false);
+  const [isScraping, setIsScraping] = useState(false);
   const { toast } = useToast();
 
   // Form state
@@ -74,6 +75,51 @@ export function PersonaCreationWizard({ open, onOpenChange, onComplete }: Person
 
   const handleBack = () => {
     setStep(step - 1);
+  };
+
+  const handleScrapeLinkedIn = async () => {
+    if (!linkedinUrl.trim()) {
+      toast({
+        title: "URL Required",
+        description: "Please enter a LinkedIn profile URL first",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsScraping(true);
+
+    try {
+      const response = await apiRequest("POST", "/api/scrape-linkedin", {
+        profileUrl: linkedinUrl,
+      });
+
+      const { posts, profileName, totalPosts } = response;
+
+      // Auto-fill persona name if empty
+      if (!personaName && profileName) {
+        setPersonaName(profileName);
+      }
+
+      // Set the scraped posts
+      setSamplePosts(posts);
+
+      toast({
+        title: "Posts scraped successfully!",
+        description: `Found ${totalPosts} posts from ${profileName || 'this profile'}. You can now proceed to the next step.`,
+      });
+
+      // Auto-advance to step 2
+      setStep(2);
+    } catch (error: any) {
+      toast({
+        title: "Scraping failed",
+        description: error.message || "Failed to scrape LinkedIn profile. Make sure the URL is correct and the profile is public.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsScraping(false);
+    }
   };
 
   const handleCreate = async () => {
@@ -170,17 +216,38 @@ export function PersonaCreationWizard({ open, onOpenChange, onComplete }: Person
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="linkedin-url">LinkedIn Profile (Optional)</Label>
-                <Input
-                  id="linkedin-url"
-                  placeholder="https://linkedin.com/in/creator-name"
-                  value={linkedinUrl}
-                  onChange={(e) => setLinkedinUrl(e.target.value)}
-                  data-testid="input-linkedin-url"
-                />
-                <p className="text-sm text-muted-foreground">
-                  For your reference only
-                </p>
+                <Label htmlFor="linkedin-url">LinkedIn Profile URL</Label>
+                <div className="flex gap-2">
+                  <Input
+                    id="linkedin-url"
+                    placeholder="https://linkedin.com/in/creator-name"
+                    value={linkedinUrl}
+                    onChange={(e) => setLinkedinUrl(e.target.value)}
+                    data-testid="input-linkedin-url"
+                    className="flex-1"
+                  />
+                  <Button
+                    type="button"
+                    onClick={handleScrapeLinkedIn}
+                    disabled={isScraping || !linkedinUrl.trim()}
+                    data-testid="button-scrape-linkedin"
+                  >
+                    {isScraping ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      </>
+                    ) : (
+                      "Auto-Fill Posts"
+                    )}
+                  </Button>
+                </div>
+                <Card className="bg-primary/5 border-primary/20">
+                  <CardContent className="p-3">
+                    <p className="text-sm text-muted-foreground">
+                      <strong className="text-foreground">Quick Start:</strong> Paste a LinkedIn profile URL and click "Auto-Fill Posts" to automatically scrape their top 10 posts, or manually add posts in the next step.
+                    </p>
+                  </CardContent>
+                </Card>
               </div>
             </div>
           )}
