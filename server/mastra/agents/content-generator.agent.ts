@@ -26,6 +26,6 @@ Each variation should:
 - Feel natural and authentic
 - Be ready to post without editing
 - Maintain the persona's voice throughout`,
-  model: google('gemini-1.5-flash-001'),
+  model: google('gemini-2.5-flash'),
   tools: { contentValidatorTool },
 });

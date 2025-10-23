@@ -20,6 +20,6 @@ Be specific and detailed in your analysis. Focus on:
 - Engagement tactics: Questions, CTAs, emojis, line breaks
 
 Provide actionable insights that will help generate content that sounds authentically like this person.`,
-  model: google('gemini-1.5-flash-001'),
+  model: google('gemini-2.5-flash'),
   tools: { styleAnalyzerTool },
 });
