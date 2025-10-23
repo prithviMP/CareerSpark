@@ -30,7 +30,7 @@ Please provide:
 Format your response as a detailed JSON-compatible analysis.`;
 
   const result = await agent.generate(prompt);
-  const text = await result.text();
+  const text = result.text;
   console.log('Persona analysis result text:', text);
   return text || '';
 }
@@ -64,7 +64,7 @@ Generate the posts now:`;
   const result = await agent.generate(prompt);
   
   // Parse the variations from the response
-  const text = await result.text();
+  const text = result.text;
   const variations: string[] = [];
   
   // Try to extract numbered variations
@@ -115,7 +115,7 @@ Requirements:
 Generate the post now:`;
 
     const result = await agent.generate(prompt);
-    const content = await result.text();
+    const content = result.text;
     
     posts.push({
       personaId: persona.id,
