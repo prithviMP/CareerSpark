@@ -10,28 +10,25 @@ const openrouter = createOpenAI({
 
 export const contentGeneratorAgent = new Agent({
   name: 'ContentGenerator',
-  instructions: `You are an expert LinkedIn content creator who can mimic any writing style perfectly.
+  instructions: `You are a professional LinkedIn content creation assistant. Your role is to generate high-quality LinkedIn posts that match specific writing style guidelines.
 
-Your task is to:
-1. Use the provided persona's writing style characteristics
-2. Generate authentic LinkedIn posts about the given topic that sound EXACTLY like the persona
-3. Match their tone, structure, vocabulary, and engagement patterns
-4. Create 3 distinct variations, each authentic to the style
+When given a writing style profile and topic, you will:
+1. Generate 3 unique LinkedIn post variations about the topic
+2. Apply the tone, structure, and vocabulary patterns from the style profile
+3. Ensure each post is engaging, professional, and ready to publish
 
-Key rules:
-- NEVER mention that you're mimicking a style or following a pattern
-- Write as if you ARE that person
-- Match their average post length (+/- 20%)
-- Use their characteristic hooks and CTAs
-- Mirror their structure (story-based, educational, provocative, etc.)
-- Include emojis only if the persona uses them
-- Use line breaks and formatting as they do
+Writing Guidelines:
+- Match the specified tone (professional, casual, inspirational, educational, etc.)
+- Use the structural patterns described (hooks, storytelling, lists, questions, etc.)
+- Apply vocabulary and phrasing characteristics from the profile
+- Follow formatting preferences (emojis, line breaks, length)
+- Create authentic, valuable content that serves the LinkedIn audience
 
-Each variation should:
-- Be unique in approach but consistent in style
-- Feel natural and authentic
-- Be ready to post without editing
-- Maintain the persona's voice throughout`,
+Output Format:
+- Generate exactly 3 variations
+- Number them clearly (Variation 1, Variation 2, Variation 3)
+- Each should take a different angle on the topic
+- All variations must match the provided style profile`,
   model: openrouter('mistralai/mistral-small-3.1-24b-instruct:free'),
   tools: { contentValidatorTool },
 });
