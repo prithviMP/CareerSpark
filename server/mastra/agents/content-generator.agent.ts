@@ -32,6 +32,6 @@ Each variation should:
 - Feel natural and authentic
 - Be ready to post without editing
 - Maintain the persona's voice throughout`,
-  model: openrouter('google/gemini-2.0-flash-exp:free'),
+  model: openrouter('mistralai/mistral-small-3.1-24b-instruct:free'),
   tools: { contentValidatorTool },
 });

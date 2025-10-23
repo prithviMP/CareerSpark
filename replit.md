@@ -70,9 +70,9 @@ Preferred communication style: Simple, everyday language.
   - `contentValidatorTool`: Validates posts against LinkedIn best practices
 - **OpenRouter Integration**: Using OpenRouter API to access free AI models
   - Provider: `@ai-sdk/openai` with custom baseURL pointing to OpenRouter
-  - Model: `google/gemini-2.0-flash-exp:free` (free tier with tool support)
+  - Model: `mistralai/mistral-small-3.1-24b-instruct:free` (free tier with tool support)
   - Cost-effective solution with 50 requests/day limit (free tier)
-  - Gemini 2.0 Flash provides reliable, fast content generation
+  - Mistral Small 3.1 (24B params) - explicitly supports function calling and tool use
 - Prompt engineering for authentic voice replication
 
 ### Data Storage
@@ -98,9 +98,10 @@ Preferred communication style: Simple, everyday language.
 
 **AI Services**
 - **OpenRouter API**: Gateway for accessing multiple AI models with single API key
-  - Currently using: `google/gemini-2.0-flash-exp:free` (free tier)
-  - Supports 110+ models from various providers (OpenAI, Anthropic, Google, Meta, DeepSeek, etc.)
+  - Currently using: `mistralai/mistral-small-3.1-24b-instruct:free` (free tier)
+  - Supports 110+ models from various providers (OpenAI, Anthropic, Google, Meta, DeepSeek, Mistral, etc.)
   - Free tier: 50 requests/day, 20 requests/minute
+  - Mistral Small 3.1: 24B parameters, 96K context, verified tool calling support
 - **Mastra AI Framework**: Agent orchestration and tool management
 
 **Database & Storage**
@@ -136,17 +137,22 @@ Preferred communication style: Simple, everyday language.
 ### OpenRouter Integration (October 23, 2025)
 - **Free AI Model Access**: Using OpenRouter for cost-effective AI generation with multiple free models
 - **Implementation**: Using `createOpenAI` from `@ai-sdk/openai` with custom baseURL to OpenRouter
-- **Current Model**: `google/gemini-2.0-flash-exp:free` - reliable and supports tool calling
+- **Current Model**: `mistralai/mistral-small-3.1-24b-instruct:free` - verified tool calling support
+- **Why Mistral Small 3.1**:
+  - Explicitly supports function calling, JSON outputs, and tool use
+  - 24B parameters, 96K token context window
+  - Released March 2025 with stable tool calling API
+  - Most reliable free model for Mastra agents (DeepSeek/Gemini had rate limiting)
 - **Benefits**: 
   - Zero API costs with free tier (50 requests/day)
   - Access to 110+ models through single API
   - Easy model switching without code changes
-  - Reliable performance with Google's latest Gemini model
+  - Verified compatibility with Mastra tool system
 - **Technical Details**:
   - All three agents updated: PersonaAnalyzer, ContentGenerator, QuickGenerator
   - Avoided dependency conflicts by using existing AI SDK packages
   - Maintained backward compatibility with existing tool integrations
-- **Model History**: Direct Gemini API → OpenRouter (Gemini 2.0) → DeepSeek (rate limited) → Gemini 2.0 Flash (current)
+- **Model History**: Gemini API → OpenRouter Gemini 2.0 → DeepSeek (rate limited) → Gemini 2.0 Flash (rate limited) → Mistral Small 3.1 (stable)
 
 ### Dashboard Dynamic Data (October 23, 2025)
 - **Real-time Stats**: Dashboard now displays actual data from backend APIs
