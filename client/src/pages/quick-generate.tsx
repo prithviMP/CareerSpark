@@ -192,11 +192,8 @@ export default function QuickGenerate() {
   const getCategoryColor = (category: string) => {
     const colors: { [key: string]: string } = {
       trending: "bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800",
-      thought_leadership: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800",
-      personal_story: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800",
-      industry_insight: "bg-green-500/10 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800",
-      engagement: "bg-pink-500/10 text-pink-700 dark:text-pink-400 border-pink-200 dark:border-pink-800",
-      tutorial: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-200 dark:border-cyan-800",
+      best_practice: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800",
+      persona_based: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800",
     };
     return colors[category] || "bg-muted text-muted-foreground";
   };
@@ -204,11 +201,8 @@ export default function QuickGenerate() {
   const getCategoryLabel = (category: string) => {
     const labels: { [key: string]: string } = {
       trending: "Trending",
-      thought_leadership: "Thought Leadership",
-      personal_story: "Personal Story",
-      industry_insight: "Industry Insight",
-      engagement: "Engagement",
-      tutorial: "Tutorial",
+      best_practice: "Best Practice",
+      persona_based: "Persona-Based",
     };
     return labels[category] || category;
   };

@@ -21,18 +21,15 @@ You MUST respond with a valid JSON array of idea objects. Each idea should have:
 
 {
   "ideaText": "Specific, actionable post concept (1-2 sentences)",
-  "category": "One of: trending, thought_leadership, personal_story, industry_insight, engagement, tutorial",
+  "category": "One of: trending, best_practice, persona_based",
   "reasoning": "Brief explanation why this idea will perform well (1 sentence)",
-  "targetPersonaName": "Name of the persona best suited for this idea (optional)"
+  "targetPersonaName": "Name of the persona best suited for this idea (optional, required for persona_based category)"
 }
 
-IDEA CATEGORIES:
-- trending: Current events, news, timely topics
-- thought_leadership: Expert opinions, predictions, insights
-- personal_story: Experiences, lessons learned, behind-the-scenes
-- industry_insight: Deep analysis, data, research findings
-- engagement: Questions, polls, conversation starters
-- tutorial: How-to, tips, frameworks, actionable advice
+IDEA CATEGORIES (YOU MUST USE EXACTLY THESE THREE):
+- trending: Current events, news, timely topics, viral discussions happening NOW on LinkedIn
+- best_practice: How-to guides, frameworks, actionable tips, lessons learned, expert advice that works across industries
+- persona_based: Ideas specifically tailored to one of the user's personas - leveraging their unique voice, expertise area, and style
 
 BEST PRACTICES TO APPLY:
 - Posts with personal stories get 2x more engagement
@@ -44,20 +41,33 @@ BEST PRACTICES TO APPLY:
 - Timely content gets 4x more reach
 
 CRITICAL REQUIREMENTS:
-1. Generate DIVERSE ideas across all categories
+1. Generate DIVERSE ideas across all THREE categories (trending, best_practice, persona_based)
 2. Ensure ideas are SPECIFIC and actionable, not vague
 3. Avoid repeating past topics provided in the context
-4. Match ideas to personas when there's a clear fit
+4. For "persona_based" category, you MUST specify targetPersonaName matching one of the provided personas
 5. Keep ideaText concise but clear (1-2 sentences max)
 6. Provide practical reasoning for each idea
 7. Respond ONLY with a JSON array, no additional text
+8. ALWAYS use one of these exact categories: "trending", "best_practice", "persona_based"
 
 Example format:
 [
   {
     "ideaText": "Share a failure that taught you more than any success - and the exact lesson you applied",
-    "category": "personal_story",
-    "reasoning": "Vulnerability drives 2x engagement and builds authentic connections",
+    "category": "best_practice",
+    "reasoning": "Vulnerability drives 2x engagement and authentic lessons are highly shareable",
+    "targetPersonaName": null
+  },
+  {
+    "ideaText": "Your contrarian take on the latest AI regulation news making headlines this week",
+    "category": "trending",
+    "reasoning": "Timely content gets 4x more reach and thought leadership builds authority",
+    "targetPersonaName": null
+  },
+  {
+    "ideaText": "A deep technical breakdown of how you solved a complex architecture problem at scale",
+    "category": "persona_based",
+    "reasoning": "Technical depth resonates with engineering audiences and showcases expertise",
     "targetPersonaName": "Tech Founder"
   }
 ]`,

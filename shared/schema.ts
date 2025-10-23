@@ -97,7 +97,7 @@ export type Analytics = typeof analytics.$inferSelect;
 export const contentIdeas = pgTable("content_ideas", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   ideaText: text("idea_text").notNull(),
-  category: text("category").notNull(), // 'trending' | 'thought_leadership' | 'personal_story' | 'industry_insight' | 'engagement' | 'tutorial'
+  category: text("category").notNull(), // 'trending' | 'best_practice' | 'persona_based'
   targetPersonaId: varchar("target_persona_id").references(() => personas.id, { onDelete: 'cascade' }), // optional - specific persona suggestion
   reasoning: text("reasoning"), // why this idea is good (for UI tooltip)
   generatedAt: timestamp("generated_at").notNull().defaultNow(),
