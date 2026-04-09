@@ -23,6 +23,7 @@ import {
   FileText,
   ChevronDown,
   ChevronRight,
+  ArrowLeft,
   Download,
   Wand2,
   RotateCcw,
@@ -52,6 +53,7 @@ import { Label } from "@/components/ui/label";
 import type { ParsedResume, ResumeRole, ResumeBullet, ResumeEducation } from "@shared/schema";
 import { RESUME_TEMPLATES } from "@shared/resume-templates";
 
+type View = "home" | "flow";
 type Step = 1 | 2 | 3;
 
 interface TailoredBullet {
@@ -1890,6 +1892,7 @@ function EditorStep({ resumeData, setResumeData, templateId, onSaveNamed }: {
 
 
 export default function ResumeBuilder() {
+  const [view, setView] = useState<View>("home");
   const [step, setStep] = useState<Step>(1);
   const [resumeData, setResumeData] = useState<ParsedResume | null>(null);
   const [templateId, setTemplateId] = useState("classic");
@@ -1920,7 +1923,7 @@ export default function ResumeBuilder() {
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/resumes"] });
-      toast({ title: "Resume saved!", description: "You can find it in 'My Resumes' on the upload screen." });
+      toast({ title: "Resume saved!", description: "Your resume has been saved to My Resumes." });
     },
     onError: () => {
       toast({ title: "Save failed", description: "Could not save the resume. Please try again.", variant: "destructive" });
@@ -1971,6 +1974,7 @@ export default function ResumeBuilder() {
       setTemplateId((r.selectedTemplate as string) ?? "classic");
       setOriginalText((r.originalText as string | undefined) ?? undefined);
       setStep(3);
+      setView("flow");
     }
   };
 
@@ -1978,6 +1982,16 @@ export default function ResumeBuilder() {
     setResumeData(r.parsedData);
     setTemplateId(r.selectedTemplate ?? "classic");
     setStep(3);
+    setView("flow");
+  };
+
+  const handleCreateNew = () => {
+    setStep(1);
+    setView("flow");
+  };
+
+  const handleBackToHome = () => {
+    setView("home");
   };
 
   const steps: Array<{ n: number; label: string }> = [
@@ -1986,8 +2000,139 @@ export default function ResumeBuilder() {
     { n: 3, label: "Edit & Export" },
   ];
 
+  if (view === "home") {
+    return (
+      <div className="flex flex-col h-full min-h-0 gap-6 max-w-2xl mx-auto w-full pt-2">
+        {/* Page title */}
+        <div>
+          <h1 className="text-2xl font-bold">Resume Builder</h1>
+          <p className="text-muted-foreground text-sm mt-1">Create, edit, and export tailored resumes with AI assistance.</p>
+        </div>
+
+        {/* Continue where you left off */}
+        {!isLoading && Boolean(existingResume?.parsedData) && (
+          <div className="border rounded-xl p-4 bg-primary/5 border-primary/20 flex items-center justify-between gap-3" data-testid="banner-existing-resume">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                <FolderOpen className="h-4 w-4 text-primary" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold">Continue where you left off</p>
+                <p className="text-xs text-muted-foreground">Resume your last editing session</p>
+              </div>
+            </div>
+            <Button size="sm" variant="outline" onClick={handleLoadExisting} data-testid="button-load-existing">
+              Open
+            </Button>
+          </div>
+        )}
+
+        {/* My Saved Resumes */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold">My Saved Resumes</h2>
+            {savedResumes.length > 0 && (
+              <span className="text-xs text-muted-foreground">{savedResumes.length} saved</span>
+            )}
+          </div>
+
+          {savedLoading ? (
+            <div className="flex items-center gap-2 py-4 text-sm text-muted-foreground" data-testid="status-saved-loading">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading your resumes…
+            </div>
+          ) : savedResumes.length === 0 ? (
+            <div className="border-2 border-dashed rounded-xl p-8 text-center space-y-3" data-testid="empty-state-resumes">
+              <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto">
+                <FileText className="h-5 w-5 text-muted-foreground" />
+              </div>
+              <div>
+                <p className="font-medium text-sm">No saved resumes yet</p>
+                <p className="text-xs text-muted-foreground mt-1">Create your first resume to get started.</p>
+              </div>
+              <Button onClick={handleCreateNew} data-testid="button-create-resume-empty">
+                <Plus className="h-4 w-4 mr-2" /> Create New Resume
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2" data-testid="section-saved-resumes">
+              {savedResumes.map((r) => (
+                <div
+                  key={r.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border px-4 py-3 bg-background hover:bg-muted/30 transition-colors"
+                  data-testid={`saved-resume-${r.id}`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+                      <FileText className="h-4 w-4 text-primary" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">{r.name}</p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {new Date(r.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                          {" "}
+                          {new Date(r.updatedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
+                        </span>
+                        <Badge variant="secondary" className="text-[10px] h-4 capitalize px-1.5">
+                          {r.selectedTemplate}
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      data-testid={`button-load-resume-${r.id}`}
+                      onClick={() => handleLoadSaved(r)}
+                    >
+                      <FolderOpen className="h-3 w-3 mr-1" /> Open
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      data-testid={`button-delete-resume-${r.id}`}
+                      disabled={deleteResumeMutation.isPending}
+                      onClick={() => {
+                        if (confirm(`Delete "${r.name}"?`)) deleteResumeMutation.mutate(r.id);
+                      }}
+                    >
+                      <Trash2 className="h-3 w-3 text-destructive" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Create New Resume CTA — shown when there are resumes (empty state has its own CTA) */}
+        {!savedLoading && savedResumes.length > 0 && (
+          <div>
+            <Button size="lg" onClick={handleCreateNew} className="w-full" data-testid="button-create-resume">
+              <Plus className="h-5 w-5 mr-2" /> Create New Resume
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full min-h-0 gap-4">
+      {/* Back to home link */}
+      <div className="max-w-3xl mx-auto w-full">
+        <button
+          onClick={handleBackToHome}
+          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          data-testid="button-back-to-home"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to My Resumes
+        </button>
+      </div>
+
       {/* Progress Indicator */}
       <div className="flex items-center gap-0 max-w-md mx-auto w-full" data-testid="progress-steps">
         {steps.map((s, i) => (
@@ -2014,83 +2159,6 @@ export default function ResumeBuilder() {
           </div>
         ))}
       </div>
-
-      {/* My Resumes — shown on step 1 */}
-      {step === 1 && (
-        <div className="max-w-2xl mx-auto w-full space-y-2">
-          {/* Quick continue banner */}
-          {!isLoading && Boolean(existingResume?.parsedData) && (
-            <div className="border rounded-lg p-3 bg-muted/30 flex items-center justify-between gap-3" data-testid="banner-existing-resume">
-              <div>
-                <p className="text-sm font-medium">Continue where you left off</p>
-                <p className="text-xs text-muted-foreground">Resume your last editing session</p>
-              </div>
-              <Button size="sm" variant="outline" onClick={handleLoadExisting} data-testid="button-load-existing">
-                <FolderOpen className="h-3 w-3 mr-1" /> Open Last
-              </Button>
-            </div>
-          )}
-
-          {/* Saved resumes list */}
-          {(savedLoading || savedResumes.length > 0) && (
-            <div className="border rounded-lg p-3 space-y-2" data-testid="section-saved-resumes">
-              <div className="flex items-center gap-2">
-                <Save className="h-4 w-4 text-muted-foreground" />
-                <p className="text-sm font-medium">My Saved Resumes</p>
-                <span className="text-xs text-muted-foreground ml-auto">{savedResumes.length} saved</span>
-              </div>
-              {savedLoading ? (
-                <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-3 w-3 animate-spin" /> Loading...
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  {savedResumes.map((r) => (
-                    <div
-                      key={r.id}
-                      className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 bg-background hover:bg-muted/40 transition-colors"
-                      data-testid={`saved-resume-${r.id}`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <FileText className="h-4 w-4 text-primary shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium truncate">{r.name}</p>
-                          <p className="text-xs text-muted-foreground flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            {new Date(r.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-                            <span className="ml-1 capitalize">&middot; {r.selectedTemplate}</span>
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          data-testid={`button-load-resume-${r.id}`}
-                          onClick={() => handleLoadSaved(r)}
-                        >
-                          <FolderOpen className="h-3 w-3 mr-1" /> Open
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          data-testid={`button-delete-resume-${r.id}`}
-                          disabled={deleteResumeMutation.isPending}
-                          onClick={() => {
-                            if (confirm(`Delete "${r.name}"?`)) deleteResumeMutation.mutate(r.id);
-                          }}
-                        >
-                          <Trash2 className="h-3 w-3 text-destructive" />
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Step content */}
       <div className="flex-1 min-h-0 overflow-auto">
