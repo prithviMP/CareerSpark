@@ -14,7 +14,7 @@
   --elevate-1: rgba(0,0,0, .03);
   --elevate-2: rgba(0,0,0, .08);
 
-  --background: 0 0% 100%;
+  --background: 220 20% 98%;
 
   --foreground: 222 47% 11%;
 
@@ -26,21 +26,21 @@
 
   --card-border: 220 13% 93%;
 
-  --sidebar: 220 15% 95%;
+  --sidebar: 222 47% 9%;
 
-  --sidebar-foreground: 222 47% 11%;
+  --sidebar-foreground: 210 40% 95%;
 
-  --sidebar-border: 220 13% 89%;
+  --sidebar-border: 217 30% 16%;
 
-  --sidebar-primary: 210 88% 40%;
+  --sidebar-primary: 213 94% 67%;
 
   --sidebar-primary-foreground: 210 40% 98%;
 
-  --sidebar-accent: 220 15% 91%;
+  --sidebar-accent: 217 35% 15%;
 
-  --sidebar-accent-foreground: 222 47% 11%;
+  --sidebar-accent-foreground: 210 40% 95%;
 
-  --sidebar-ring: 210 88% 40%;
+  --sidebar-ring: 213 94% 67%;
 
   --popover: 220 15% 94%;
 

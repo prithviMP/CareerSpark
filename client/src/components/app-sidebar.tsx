@@ -8,7 +8,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -51,20 +50,19 @@ export function AppSidebar() {
   return (
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border p-4">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary">
-            <Sparkles className="h-5 w-5 text-primary-foreground" />
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
+            <Sparkles className="h-4.5 w-4.5 text-white" />
           </div>
           <div className="flex flex-col">
-            <span className="text-sm font-semibold">LinkedIn Growth AI</span>
-            <span className="text-xs text-muted-foreground">Content Studio</span>
+            <span className="text-sm font-bold text-sidebar-foreground leading-tight">LinkedIn Growth AI</span>
+            <span className="text-[11px] text-sidebar-foreground/50 leading-tight">Content Studio</span>
           </div>
         </div>
       </SidebarHeader>
 
-      <SidebarContent>
+      <SidebarContent className="pt-2">
         <SidebarGroup>
-          <SidebarGroupLabel>Main Menu</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
               {menuItems.map((item) => (
@@ -85,7 +83,7 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarGroup>
+        <SidebarGroup className="mt-auto">
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
@@ -105,22 +103,22 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="border-t border-sidebar-border p-4">
+      <SidebarFooter className="border-t border-sidebar-border p-3">
         <Link href="/settings" data-testid="link-user-profile">
           <div className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-sidebar-accent transition-colors cursor-pointer">
-            <Avatar className="h-8 w-8">
+            <Avatar className="h-8 w-8 shrink-0">
               {profile?.picture && (
                 <AvatarImage src={profile.picture} alt={profile.name} />
               )}
-              <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+              <AvatarFallback className="bg-primary/20 text-sidebar-primary text-xs font-bold">
                 {profile?.name ? getInitials(profile.name) : "YN"}
               </AvatarFallback>
             </Avatar>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">
+              <p className="text-sm font-medium truncate text-sidebar-foreground">
                 {profile?.name || "Your Name"}
               </p>
-              <p className="text-xs text-muted-foreground truncate">
+              <p className="text-[11px] text-sidebar-foreground/50 truncate">
                 {profile?.email || "Account"}
               </p>
             </div>
