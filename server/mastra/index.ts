@@ -1,23 +1,43 @@
 import OpenAI from 'openai';
 
-// Models tried in order — Gemini first (fast, generous free tier), then OpenRouter fallbacks
-const MODEL_CONFIGS: Array<{ baseURL: string; apiKey: () => string | undefined; model: string }> = [
+// Models tried in order:
+// 1. Groq — fastest free API (500+ tok/s), no CC required
+// 2. Cerebras — 14,400 req/day free, fast
+// 3. Gemini — if key available
+// 4. OpenRouter — fallback
+const MODEL_CONFIGS: Array<{ baseURL: string; apiKey: () => string | undefined; model: string; name: string }> = [
   {
+    name: 'Groq / llama-3.3-70b',
+    baseURL: 'https://api.groq.com/openai/v1',
+    apiKey: () => process.env.GROQ_API_KEY,
+    model: 'llama-3.3-70b-versatile',
+  },
+  {
+    name: 'Groq / llama-3.1-8b',
+    baseURL: 'https://api.groq.com/openai/v1',
+    apiKey: () => process.env.GROQ_API_KEY,
+    model: 'llama-3.1-8b-instant',
+  },
+  {
+    name: 'Cerebras / llama-3.3-70b',
+    baseURL: 'https://api.cerebras.ai/v1',
+    apiKey: () => process.env.CEREBRAS_API_KEY,
+    model: 'llama-3.3-70b',
+  },
+  {
+    name: 'Gemini 2.0 Flash',
     baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
     apiKey: () => process.env.GEMINI_API_KEY,
     model: 'gemini-2.0-flash',
   },
   {
-    baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
-    apiKey: () => process.env.GEMINI_API_KEY,
-    model: 'gemini-1.5-flash',
-  },
-  {
+    name: 'OpenRouter / llama-3.3-70b',
     baseURL: 'https://openrouter.ai/api/v1',
     apiKey: () => process.env.OPENROUTER_API_KEY,
     model: 'meta-llama/llama-3.3-70b-instruct:free',
   },
   {
+    name: 'OpenRouter / gpt-oss-20b',
     baseURL: 'https://openrouter.ai/api/v1',
     apiKey: () => process.env.OPENROUTER_API_KEY,
     model: 'openai/gpt-oss-20b:free',
