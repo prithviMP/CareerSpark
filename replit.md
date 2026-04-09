@@ -70,11 +70,12 @@ Preferred communication style: Simple, everyday language.
 - **Tool system** for modular AI capabilities:
   - `styleAnalyzerTool`: Extracts tone, structure, vocabulary patterns
   - `contentValidatorTool`: Validates posts against LinkedIn best practices
-- **OpenRouter Integration**: Using OpenRouter API to access free AI models
-  - Provider: `@ai-sdk/openai` with custom baseURL pointing to OpenRouter
-  - Model: `mistralai/mistral-small-3.1-24b-instruct:free` (free tier with tool support)
-  - Cost-effective solution with 50 requests/day limit (free tier)
-  - Mistral Small 3.1 (24B params) - explicitly supports function calling and tool use
+- **AI Provider Waterfall**: Multi-provider fallback chain for maximum uptime
+  - Primary: **Groq** (GROQ_API_KEY) — Llama 3.3 70B at 500+ tok/s, free, no CC
+  - Secondary: **Cerebras** (CEREBRAS_API_KEY) — 14,400 req/day free
+  - Tertiary: Gemini 2.0 Flash (GEMINI_API_KEY) if available
+  - Fallback: OpenRouter (OPENROUTER_API_KEY) — gpt-oss-20b and Llama free models
+  - All providers use raw `openai` SDK with custom `baseURL` (OpenAI-compatible)
 - Prompt engineering for authentic voice replication
 
 ### Data Storage
