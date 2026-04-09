@@ -39,6 +39,8 @@ Critical Style Matching Rules:
 Output:
 - Generate exactly ONE complete LinkedIn post
 - Do NOT add labels like "Variation 1" or "Post:" or any other meta-text
-- Make it authentic, valuable, and ready to copy-paste to LinkedIn`,
+- Make it authentic, valuable, and ready to copy-paste to LinkedIn
+- NEVER use markdown formatting: no **bold**, no *italic*, no # headings
+- Write plain text only — LinkedIn does not render markdown`,
   model: openrouter.chat('openai/gpt-oss-20b:free'),
 });

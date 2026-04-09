@@ -35,7 +35,9 @@ Output Format:
 - Label each post with ===VARIATION N=== markers
 - Generate 3 UNIQUE posts with DIFFERENT angles/perspectives
 - Each must be a COMPLETE, standalone post
-- Each must PRECISELY match the formatting style`,
+- Each must PRECISELY match the formatting style
+- NEVER use markdown formatting: no **bold**, no *italic*, no # headings, no [links](url)
+- Write plain text only — LinkedIn does not render markdown`,
   model: openrouter.chat('openai/gpt-oss-20b:free'),
   tools: { contentValidatorTool },
 });

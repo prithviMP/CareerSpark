@@ -13,6 +13,22 @@ export const mastra = new Mastra({
   },
 });
 
+// Strip markdown formatting from AI-generated post content
+// LinkedIn posts are plain text — **bold**, *italic*, etc. should be clean text
+function stripMarkdown(text: string): string {
+  return text
+    .replace(/\*\*\*([^*]+)\*\*\*/g, '$1')   // ***bold italic***
+    .replace(/\*\*([^*]+)\*\*/g, '$1')        // **bold**
+    .replace(/__([^_]+)__/g, '$1')            // __bold__
+    .replace(/\*([^*\n]+)\*/g, '$1')          // *italic*
+    .replace(/_([^_\n]+)_/g, '$1')            // _italic_
+    .replace(/^#{1,6}\s+/gm, '')              // # headings
+    .replace(/`([^`]+)`/g, '$1')              // `inline code`
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // [link text](url)
+    .replace(/\n{3,}/g, '\n\n')               // collapse excess blank lines
+    .trim();
+}
+
 // Retry helper: retries on 429 rate-limit with exponential backoff
 async function withRateLimitRetry<T>(fn: () => Promise<T>, maxRetries = 4): Promise<T> {
   let delay = 5000;
@@ -129,7 +145,7 @@ Generate the ${count} unique posts now, separating each with the === markers:`;
   
   while ((match = markerRegex.exec(text)) !== null) {
     if (match[1] && match[1].trim().length > 50) {
-      variations.push(match[1].trim());
+      variations.push(stripMarkdown(match[1].trim()));
     }
   }
   
@@ -138,7 +154,7 @@ Generate the ${count} unique posts now, separating each with the === markers:`;
     const numberedRegex = /(?:Variation\s+\d+:?\s*\n|^\d+\.\s*\n)([\s\S]*?)(?=(?:Variation\s+\d+:|^\d+\.\s*\n)|$)/gim;
     while ((match = numberedRegex.exec(text)) !== null) {
       if (match[1] && match[1].trim().length > 50) {
-        variations.push(match[1].trim());
+        variations.push(stripMarkdown(match[1].trim()));
       }
     }
   }
@@ -148,7 +164,7 @@ Generate the ${count} unique posts now, separating each with the === markers:`;
     const separators = text.split(/\n-{3,}\n|\n{4,}/);
     for (const chunk of separators) {
       if (chunk.trim().length > 50) {
-        variations.push(chunk.trim());
+        variations.push(stripMarkdown(chunk.trim()));
       }
     }
   }
@@ -159,7 +175,7 @@ Generate the ${count} unique posts now, separating each with the === markers:`;
   // If we still don't have enough, generate them one by one
   if (finalVariations.length < count) {
     console.log(`Warning: Only got ${finalVariations.length} variations, expected ${count}. Response was not properly formatted.`);
-    return finalVariations.length > 0 ? finalVariations : [text.trim()];
+    return finalVariations.length > 0 ? finalVariations : [stripMarkdown(text.trim())];
   }
   
   return finalVariations;
@@ -212,7 +228,7 @@ CRITICAL REQUIREMENTS:
 Generate the complete post now:`;
 
     const result = await withRateLimitRetry(() => agent.generate(prompt));
-    const content = result.text.trim();
+    const content = stripMarkdown(result.text.trim());
     
     posts.push({
       personaId: persona.id,
