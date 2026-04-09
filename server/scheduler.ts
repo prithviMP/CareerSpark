@@ -232,6 +232,6 @@ export function startIdeasScheduler() {
   // Check for ideas refresh every hour (but only refresh every 24 hours)
   ideasSchedulerInterval = setInterval(checkAndRefreshIdeas, 60 * 60 * 1000);
   
-  // Run immediately on start
-  checkAndRefreshIdeas();
+  // Delay first run by 3 minutes to avoid hammering the free AI API on every restart
+  setTimeout(checkAndRefreshIdeas, 3 * 60 * 1000);
 }

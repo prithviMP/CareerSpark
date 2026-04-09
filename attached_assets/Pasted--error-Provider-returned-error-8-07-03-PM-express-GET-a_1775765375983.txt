@@ -1,0 +1,73 @@
+{"error":"Provider returned error"}
+8:07:03 PM [express] GET /api/resume 200 in 5ms :: {"id":"5600370b-3c73-4ea2-8b6a-6d90fe2f145d","use…
+8:07:03 PM [express] GET /api/resume/export/pdf 200 in 17ms
+Error creating stream APICallError [AI_APICallError]: Provider returned error
+    at <anonymous> (/home/runner/workspace/node_modules/@ai-sdk/provider-utils/src/response-handler.ts:57:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async postToApi (/home/runner/workspace/node_modules/@ai-sdk/provider-utils/src/post-to-api.ts:118:28)
+    at async OpenAIChatLanguageModel.doStream (/home/runner/workspace/node_modules/@ai-sdk/openai/src/chat/openai-chat-language-model.ts:416:50)
+    at async createStream (/home/runner/workspace/node_modules/@mastra/core/src/agent/trip-wire.ts:18:1)
+    at async Object.start (/home/runner/workspace/node_modules/@mastra/core/src/loop/telemetry/index.ts:107:7) {
+  cause: undefined,
+  url: 'https://openrouter.ai/api/v1/chat/completions',
+  requestBodyValues: {
+    model: 'openai/gpt-oss-20b:free',
+    logit_bias: undefined,
+    logprobs: undefined,
+    top_logprobs: undefined,
+    user: undefined,
+    parallel_tool_calls: undefined,
+    max_tokens: undefined,
+    temperature: undefined,
+    top_p: undefined,
+    frequency_penalty: undefined,
+    presence_penalty: undefined,
+    response_format: undefined,
+    stop: undefined,
+    seed: undefined,
+    verbosity: undefined,
+    max_completion_tokens: undefined,
+    store: undefined,
+    metadata: undefined,
+    prediction: undefined,
+    reasoning_effort: undefined,
+    service_tier: undefined,
+    prompt_cache_key: undefined,
+    safety_identifier: undefined,
+    messages: [ [Object], [Object] ],
+    tools: [ [Object] ],
+    tool_choice: 'auto',
+    stream: true,
+    stream_options: { include_usage: true }
+  },
+  statusCode: 429,
+  responseHeaders: {
+    'access-control-allow-origin': '*',
+    'access-control-expose-headers': 'X-Generation-Id,cf-ray',
+    'cf-ray': '9e9c22c93a31a5e9-ATL',
+    connection: 'keep-alive',
+    'content-type': 'application/json',
+    date: 'Thu, 09 Apr 2026 20:07:04 GMT',
+    'permissions-policy': 'payment=(self "https://checkout.stripe.com" "https://connect-js.stripe.com" "https://js.stripe.com" "https://*.js.stripe.com" "https://hooks.stripe.com")',
+    'referrer-policy': 'no-referrer, strict-origin-when-cross-origin',
+    server: 'cloudflare',
+    'transfer-encoding': 'chunked',
+    'x-content-type-options': 'nosniff'
+  },
+  responseBody: '{"error":{"message":"Provider returned error","code":429,"metadata":{"raw":"openai/gpt-oss-20b:free is temporarily rate-limited upstream. Please retry shortly, or add your own key to accumulate your rate limits: https://openrouter.ai/settings/integrations","provider_name":"OpenInference","is_byok":false}},"user_id":"user_30XGoF1zy4iffmh7x7Co7EoUqtr"}',
+  isRetryable: true,
+  data: { error: { message: 'Provider returned error', code: 429 } },
+  [Symbol(vercel.ai.error)]: true,
+  [Symbol(vercel.ai.error.AI_APICallError)]: true
+}
+Error in agent stream {
+  error: AI_APICallError: Provider returned error
+      at <anonymous> (/home/runner/workspace/node_modules/@ai-sdk/provider-utils/src/response-handler.ts:57:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async postToApi (/home/runner/workspace/node_modules/@ai-sdk/provider-utils/src/post-to-api.ts:118:28)
+      at async OpenAIChatLanguageModel.doStream (/home/runner/workspace/node_modules/@ai-sdk/openai/src/chat/openai-chat-language-model.ts:416:50)
+      at async createStream (/home/runner/workspace/node_modules/@mastra/core/src/agent/trip-wire.ts:18:1)
+      at async Object.start (/home/runner/workspace/node_modules/@mastra/core/src/loop/telemetry/index.ts:107:7),
+  runId: 'c0b5abc5-baff-4ef8-b4e5-3c89ab67a06f'
+}
+8:07:04 PM [express] POST /api/generate 500 in 353ms :: {"error":"Provider returned error"}

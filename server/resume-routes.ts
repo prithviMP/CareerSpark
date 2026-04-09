@@ -11,13 +11,56 @@ import { Document, Packer, Paragraph, TextRun, BorderStyle } from "docx";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
-const FREE_MODEL = 'openai/gpt-oss-20b:free';
+const FREE_MODELS = [
+  'meta-llama/llama-3.3-70b-instruct:free',
+  'google/gemma-3-27b-it:free',
+  'openai/gpt-oss-20b:free',
+];
+const FREE_MODEL = FREE_MODELS[0];
 
 function getOpenAI() {
   return new OpenAI({
     baseURL: 'https://openrouter.ai/api/v1',
     apiKey: process.env.OPENROUTER_API_KEY,
   });
+}
+
+async function openAIWithFallback(
+  messages: { role: 'system' | 'user'; content: string }[],
+  opts: { temperature?: number; response_format?: { type: string } } = {}
+): Promise<string> {
+  const client = getOpenAI();
+  let lastError: any;
+  for (const model of FREE_MODELS) {
+    let delay = 5000;
+    for (let attempt = 0; attempt <= 2; attempt++) {
+      try {
+        const res = await client.chat.completions.create({
+          model,
+          messages,
+          temperature: opts.temperature ?? 0.3,
+          ...(opts.response_format ? { response_format: opts.response_format as any } : {}),
+        });
+        return res.choices[0]?.message?.content ?? '';
+      } catch (err: any) {
+        lastError = err;
+        const s = err?.status ?? err?.statusCode;
+        const m = String(err?.message ?? '');
+        const canFallback = s === 429 || s === 404 || m.includes('rate') || m.includes('Provider returned error') || m.includes('No endpoints');
+        if (canFallback) {
+          if (attempt < 2) {
+            await new Promise(r => setTimeout(r, delay));
+            delay = Math.min(delay * 2, 20000);
+          } else {
+            console.log(`[resume] ${model} still failing, trying next model...`);
+          }
+        } else {
+          throw err;
+        }
+      }
+    }
+  }
+  throw lastError ?? new Error('All AI models failed');
 }
 
 // User context helper (demo-user pattern matching rest of codebase)
@@ -81,13 +124,10 @@ export type TailorResponse = z.infer<typeof TailorResponseSchema>;
 
 // AI helpers
 async function parseResumeText(text: string): Promise<ParsedResume> {
-  const openai = getOpenAI();
-  const response = await openai.chat.completions.create({
-    model: FREE_MODEL,
-    messages: [
-      {
-        role: "system",
-        content: `You are a resume parser. Extract structured data from resume text and return ONLY valid JSON matching this exact schema. Generate unique IDs for array items using format "role_1", "bullet_1" etc.
+  const content = await openAIWithFallback([
+    {
+      role: "system",
+      content: `You are a resume parser. Extract structured data from resume text and return ONLY valid JSON matching this exact schema. Generate unique IDs for array items using format "role_1", "bullet_1" etc.
 
 Schema:
 {
@@ -99,13 +139,9 @@ Schema:
 }
 
 Return only the JSON, no markdown.`
-      },
-      { role: "user", content: `Parse this resume:\n\n${text}` }
-    ],
-    temperature: 0.1,
-  });
-
-  const content = response.choices[0].message.content ?? '{}';
+    },
+    { role: "user", content: `Parse this resume:\n\n${text}` }
+  ], { temperature: 0.1 });
   const cleaned = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
   const raw = JSON.parse(cleaned);
   return ParsedResumeSchema.parse(raw);
@@ -898,13 +934,10 @@ export function registerResumeRoutes(app: Express) {
         return res.status(400).json({ error: 'resumeData and instruction are required' });
       }
 
-      const openai = getOpenAI();
-      const response = await openai.chat.completions.create({
-        model: FREE_MODEL,
-        messages: [
-          {
-            role: "system",
-            content: `You are an expert resume coach. Given a resume and an instruction (e.g., tailoring for a job description, rewriting sections), return ONLY valid JSON with the changed sections.
+      const content = await openAIWithFallback([
+        {
+          role: "system",
+          content: `You are an expert resume coach. Given a resume and an instruction (e.g., tailoring for a job description, rewriting sections), return ONLY valid JSON with the changed sections.
 
 Your response MUST follow this exact schema:
 {
@@ -922,16 +955,12 @@ Rules:
 - Mark modified bullets with "modified": true and include their IDs in changedBulletIds
 - Return only sections that were actually changed
 - Return only the JSON, no markdown`
-          },
-          {
-            role: "user",
-            content: `Resume:\n${JSON.stringify(resumeData, null, 2)}\n\nInstruction: ${instruction}`
-          }
-        ],
-        temperature: 0.3,
-      });
-
-      const content = response.choices[0].message.content ?? '{}';
+        },
+        {
+          role: "user",
+          content: `Resume:\n${JSON.stringify(resumeData, null, 2)}\n\nInstruction: ${instruction}`
+        }
+      ]);
       const cleaned = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
       const tailored = TailorResponseSchema.parse(JSON.parse(cleaned));
 

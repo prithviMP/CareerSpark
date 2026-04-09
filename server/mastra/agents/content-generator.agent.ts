@@ -1,7 +1,5 @@
 import { Agent } from '@mastra/core/agent';
 import { createOpenAI } from '@ai-sdk/openai';
-import { contentValidatorTool } from '../tools/content-validator.tool';
-
 const openrouter = createOpenAI({
   baseURL: 'https://openrouter.ai/api/v1',
   apiKey: process.env.OPENROUTER_API_KEY,
@@ -38,6 +36,5 @@ Output Format:
 - Each must PRECISELY match the formatting style
 - NEVER use markdown formatting: no **bold**, no *italic*, no # headings, no [links](url)
 - Write plain text only — LinkedIn does not render markdown`,
-  model: openrouter.chat('openai/gpt-oss-20b:free'),
-  tools: { contentValidatorTool },
+  model: openrouter.chat('meta-llama/llama-3.3-70b-instruct:free'),
 });
