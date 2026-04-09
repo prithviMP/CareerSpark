@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Sparkles, ArrowRight, ArrowLeft, Check, Loader2, Copy, Plus, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -175,21 +174,58 @@ export function PersonaCreationWizard({ open, onOpenChange, onComplete }: Person
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px]">
         <DialogHeader>
-          <div className="flex items-center gap-2 mb-2">
-            <Progress value={progress} className="flex-1" />
-            <span className="text-sm text-muted-foreground">{step}/{totalSteps}</span>
+          {/* Step progress indicator */}
+          <div className="flex items-center gap-0 mb-4">
+            {[
+              { n: 1, label: "Name" },
+              { n: 2, label: "Posts" },
+              { n: 3, label: "Review" },
+            ].map(({ n, label }, idx) => (
+              <div key={n} className="flex items-center flex-1">
+                <div className="flex flex-col items-center gap-1 min-w-0">
+                  <div
+                    className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold border-2 transition-all ${
+                      step > n
+                        ? "bg-primary border-primary text-primary-foreground"
+                        : step === n
+                        ? "bg-primary/10 border-primary text-primary"
+                        : "bg-muted border-border text-muted-foreground"
+                    }`}
+                  >
+                    {step > n ? <Check className="h-3.5 w-3.5" /> : n}
+                  </div>
+                  <span
+                    className={`text-xs ${
+                      step === n
+                        ? "font-medium text-primary"
+                        : "text-muted-foreground"
+                    }`}
+                  >
+                    {label}
+                  </span>
+                </div>
+                {idx < 2 && (
+                  <div
+                    className={`flex-1 h-0.5 mx-2 mb-4 transition-colors ${
+                      step > n ? "bg-primary" : "bg-border"
+                    }`}
+                  />
+                )}
+              </div>
+            ))}
           </div>
-          <div className="flex items-center gap-3 pt-2">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-              <Sparkles className="h-6 w-6 text-primary" />
+
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 shrink-0">
+              <Sparkles className="h-5 w-5 text-primary" />
             </div>
             <div className="flex-1">
-              <DialogTitle className="text-xl">
+              <DialogTitle className="text-lg">
                 {step === 1 && "Name Your Persona"}
                 {step === 2 && "Add Sample Posts"}
                 {step === 3 && "Review & Create"}
               </DialogTitle>
-              <DialogDescription className="text-base mt-1">
+              <DialogDescription className="text-sm mt-0.5">
                 {step === 1 && "Give your AI persona a memorable name"}
                 {step === 2 && "Paste 3-10 posts from the creator you want to emulate"}
                 {step === 3 && "Review your persona before creating"}

@@ -110,8 +110,8 @@ export default function Dashboard() {
         </p>
       </div>
 
-      {/* Hero CTA for first-time users */}
-      {isFirstTimeUser && (
+      {/* Hero CTA */}
+      {isFirstTimeUser ? (
         <Card className="border-primary/20 bg-primary/5">
           <CardContent className="p-6">
             <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -136,6 +136,44 @@ export default function Dashboard() {
                 Get Started
                 <ArrowRight className="h-4 w-4" />
               </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <Card className="border-primary/20 bg-primary/5">
+          <CardContent className="p-5">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 shrink-0">
+                  <Sparkles className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-sm">Ready to create a new post?</h3>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Generate on-brand LinkedIn content in seconds
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-2 shrink-0">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setLocation("/quick-generate")}
+                  data-testid="button-hero-quick-create"
+                  className="gap-2"
+                >
+                  Quick Idea
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => setLocation("/generate")}
+                  data-testid="button-hero-create-post"
+                  className="gap-2"
+                >
+                  Create Post
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>

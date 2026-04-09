@@ -2,6 +2,17 @@ import { useState } from "react";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Calendar, Edit, Trash2, Send, Clock } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScheduleDialog } from "@/components/schedule-dialog";
@@ -27,13 +38,11 @@ const statusConfig = {
   },
   scheduled: {
     label: "Scheduled",
-    className:
-      "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20",
+    className: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20",
   },
   published: {
     label: "Published",
-    className:
-      "bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20",
+    className: "bg-green-500/10 text-green-700 dark:text-green-400 border-green-500/20",
   },
   failed: {
     label: "Failed",
@@ -72,9 +81,7 @@ export function PostCard({
             </AvatarFallback>
           </Avatar>
           {personaName && (
-            <span className="text-sm text-muted-foreground truncate">
-              {personaName}
-            </span>
+            <span className="text-sm text-muted-foreground truncate">{personaName}</span>
           )}
         </div>
         <Badge variant="outline" className={`shrink-0 ${statusInfo.className}`}>
@@ -101,15 +108,30 @@ export function PostCard({
       <CardFooter className="flex gap-2 pt-3">
         {status === "draft" && (
           <>
-            <Button
-              size="sm"
-              onClick={() => onPublish?.(id)}
-              data-testid={`button-publish-${id}`}
-              className="gap-1.5"
-            >
-              <Send className="h-3.5 w-3.5" />
-              Publish
-            </Button>
+            {/* Publish confirmation */}
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button size="sm" className="gap-1.5" data-testid={`button-publish-${id}`}>
+                  <Send className="h-3.5 w-3.5" />
+                  Publish
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Publish to LinkedIn?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will immediately post the content to your connected LinkedIn account. This action cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => onPublish?.(id)}>
+                    Publish Now
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+
             <Button
               size="sm"
               variant="outline"
@@ -144,15 +166,37 @@ export function PostCard({
             Reschedule
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => onDelete?.(id)}
-          data-testid={`button-delete-${id}`}
-          className="ml-auto text-muted-foreground hover:text-destructive"
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+
+        {/* Delete confirmation */}
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ml-auto text-muted-foreground hover:text-destructive gap-1.5"
+              data-testid={`button-delete-${id}`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete this post?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will permanently remove the post and cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => onDelete?.(id)}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </CardFooter>
 
       <ScheduleDialog
