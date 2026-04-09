@@ -302,6 +302,44 @@ function templateThumbnail(id: string) {
       <rect x="14" y="64" width="75" height="1.5" rx="1" fill="#bbb" />
     </svg>
   );
+  if (id === "executive") return (
+    <svg viewBox="0 0 120 160" className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+      <rect width="120" height="160" fill="#fafafa" />
+      {/* Centered header */}
+      <text x="60" y="16" fontSize="9" fontWeight="bold" fill="#1A202C" textAnchor="middle">John Smith</text>
+      <text x="60" y="23" fontSize="5" fill="#718096" textAnchor="middle">john@email.com | 555-1234</text>
+      <line x1="8" y1="27" x2="112" y2="27" stroke="#CBD5E0" strokeWidth="0.6" />
+      {/* Left sidebar */}
+      <text x="8" y="36" fontSize="5" fontWeight="bold" fill="#1A202C">LINKS</text>
+      <line x1="8" y1="37.5" x2="38" y2="37.5" stroke="#CBD5E0" strokeWidth="0.4" />
+      <rect x="8" y="40" width="28" height="1.5" rx="0.5" fill="#999" />
+      <rect x="8" y="43.5" width="22" height="1.5" rx="0.5" fill="#bbb" />
+      <text x="8" y="54" fontSize="5" fontWeight="bold" fill="#1A202C">SKILLS</text>
+      <line x1="8" y1="55.5" x2="38" y2="55.5" stroke="#CBD5E0" strokeWidth="0.4" />
+      <rect x="8" y="58" width="30" height="1.5" rx="0.5" fill="#999" />
+      <rect x="8" y="61.5" width="26" height="1.5" rx="0.5" fill="#bbb" />
+      <rect x="8" y="65" width="20" height="1.5" rx="0.5" fill="#bbb" />
+      <text x="8" y="76" fontSize="5" fontWeight="bold" fill="#1A202C">EDUCATION</text>
+      <line x1="8" y1="77.5" x2="38" y2="77.5" stroke="#CBD5E0" strokeWidth="0.4" />
+      <rect x="8" y="80" width="26" height="1.5" rx="0.5" fill="#555" />
+      <rect x="8" y="83.5" width="20" height="1.5" rx="0.5" fill="#bbb" />
+      {/* Vertical divider */}
+      <line x1="42" y1="30" x2="42" y2="152" stroke="#CBD5E0" strokeWidth="0.5" />
+      {/* Right column */}
+      <text x="46" y="36" fontSize="5" fontWeight="bold" fill="#1A202C">PROFILE</text>
+      <line x1="46" y1="37.5" x2="112" y2="37.5" stroke="#CBD5E0" strokeWidth="0.4" />
+      <rect x="46" y="40" width="64" height="1.5" rx="0.5" fill="#999" />
+      <rect x="46" y="43.5" width="58" height="1.5" rx="0.5" fill="#bbb" />
+      <rect x="46" y="47" width="50" height="1.5" rx="0.5" fill="#bbb" />
+      <text x="46" y="58" fontSize="5" fontWeight="bold" fill="#1A202C">EXPERIENCE</text>
+      <line x1="46" y1="59.5" x2="112" y2="59.5" stroke="#CBD5E0" strokeWidth="0.4" />
+      <rect x="46" y="62" width="44" height="2" rx="0.5" fill="#444" />
+      <rect x="46" y="66.5" width="54" height="1.5" rx="0.5" fill="#bbb" />
+      <rect x="46" y="70" width="50" height="1.5" rx="0.5" fill="#bbb" />
+      <rect x="46" y="76" width="42" height="2" rx="0.5" fill="#444" />
+      <rect x="46" y="80.5" width="54" height="1.5" rx="0.5" fill="#bbb" />
+    </svg>
+  );
   return (
     <svg viewBox="0 0 120 160" className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
       <rect width="120" height="160" fill="#ffffff" />
@@ -388,6 +426,116 @@ function ResumePreview({ data, templateId }: { data: ParsedResume; templateId: s
     letterSpacing: "0.05em",
   };
 
+  // ── Sidebar (Executive) layout ───────────────────────────────────────────
+  if (tpl.layout === "sidebar") {
+    const sidebarSectionTitle: React.CSSProperties = {
+      fontSize: tpl.fontSize.heading,
+      fontFamily: tpl.headingFont,
+      fontWeight: "bold",
+      textTransform: "uppercase",
+      letterSpacing: "0.06em",
+      color: tpl.accentColor,
+      borderBottom: "1px solid #CBD5E0",
+      paddingBottom: 2,
+      marginBottom: 4,
+    };
+    const links: { label: string; value: string }[] = [];
+    if (data.contact?.linkedin) links.push({ label: "LinkedIn", value: data.contact.linkedin });
+    if (data.contact?.website)  links.push({ label: "Website",  value: data.contact.website });
+
+    return (
+      <div
+        className="bg-white shadow-lg rounded leading-snug"
+        style={{ fontFamily: tpl.fontFamily, color: tpl.textColor, minHeight: 840, fontSize: 9 }}
+        data-testid="resume-preview"
+      >
+        {/* Centered header */}
+        <div className="text-center px-6 pt-5 pb-3" style={{ borderBottom: "1px solid #CBD5E0" }}>
+          <div style={nameStyle}>{data.contact?.name || "Your Name"}</div>
+          <div style={{ fontSize: tpl.fontSize.small, color: "#718096" }} className="mt-1">
+            {[data.contact?.email, data.contact?.phone].filter(Boolean).join("   |   ")}
+          </div>
+        </div>
+
+        {/* Two-column body */}
+        <div className="flex" style={{ minHeight: 780 }}>
+          {/* Left sidebar */}
+          <div className="flex-none px-4 pt-4 space-y-4" style={{ width: "30%", borderRight: "1px solid #CBD5E0" }}>
+            {links.length > 0 && (
+              <div>
+                <div style={sidebarSectionTitle}>Links</div>
+                {links.map((lk) => (
+                  <div key={lk.label} className="mb-2">
+                    <div style={{ fontSize: tpl.fontSize.small, fontWeight: "bold", color: tpl.accentColor }}>{lk.label}</div>
+                    <div style={{ fontSize: tpl.fontSize.small - 0.5, color: "#555", wordBreak: "break-all" }}>{lk.value}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {data.skills?.length > 0 && (
+              <div>
+                <div style={sidebarSectionTitle}>Skills</div>
+                <p style={{ fontSize: tpl.fontSize.small, color: tpl.textColor }}>{data.skills.join(" • ")}</p>
+              </div>
+            )}
+
+            {data.education?.length > 0 && (
+              <div>
+                <div style={sidebarSectionTitle}>Education</div>
+                {data.education.map((edu) => (
+                  <div key={edu.id} className="mb-3">
+                    <div style={{ fontSize: tpl.fontSize.small, fontWeight: "bold", color: tpl.accentColor }}>{edu.degree}</div>
+                    <div style={{ fontSize: tpl.fontSize.small, color: tpl.textColor }}>{edu.school}</div>
+                    <div style={{ fontSize: tpl.fontSize.small - 0.5, color: "#718096" }}>{edu.startDate} – {edu.endDate}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Right main */}
+          <div className="flex-1 px-4 pt-4 space-y-4">
+            {data.summary && (
+              <div>
+                <div style={sidebarSectionTitle}>Profile</div>
+                <p style={bodyStyle}>{data.summary}</p>
+              </div>
+            )}
+
+            {data.experience?.length > 0 && (
+              <div>
+                <div style={sidebarSectionTitle}>Experience</div>
+                {data.experience.map((role) => (
+                  <div key={role.id} className="mb-3">
+                    <div className="flex justify-between items-baseline">
+                      <span style={{ fontSize: tpl.fontSize.subheading, fontWeight: "bold", color: tpl.accentColor, textTransform: "uppercase" as const }}>
+                        {role.company}
+                      </span>
+                      <span style={{ fontSize: tpl.fontSize.small, color: "#718096" }}>{role.startDate} – {role.endDate}</span>
+                    </div>
+                    <div style={{ fontSize: tpl.fontSize.subheading, fontWeight: "bold", color: tpl.textColor }} className="mb-1">
+                      {role.title}
+                    </div>
+                    <ul className="space-y-0.5 list-none">
+                      {role.bullets?.map((b) => (
+                        <li key={b.id} style={bodyStyle} className="flex gap-1">
+                          <span>•</span>
+                          <span className={b.modified ? "bg-yellow-100 rounded px-0.5" : ""}>{b.text}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Standard (single-column / two-column-header) layouts ─────────────────
   return (
     <div
       className="bg-white shadow-lg rounded p-8 leading-relaxed"

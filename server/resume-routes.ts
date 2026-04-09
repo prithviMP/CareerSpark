@@ -111,6 +111,292 @@ Return only the JSON, no markdown.`
   return ParsedResumeSchema.parse(raw);
 }
 
+// ─── EXECUTIVE SIDEBAR PDF ────────────────────────────────────────────────────
+function generateSidebarPdf(resumeData: ParsedResume): Buffer {
+  const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+  const pageW = 612;
+  const margin = 38;
+  const leftColW = 158;
+  const colGap = 16;
+  const rightColX = margin + leftColW + colGap;
+  const rightColW = pageW - rightColX - margin;
+
+  const font = 'helvetica';
+  const DARK   = '#1A202C';
+  const BODY   = '#2D3748';
+  const MUTED  = '#718096';
+  const RULE   = '#CBD5E0';
+
+  const hexRgb = (h: string): [number,number,number] => [
+    parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16),
+  ];
+  const setCol = (h: string) => { const [r,g,b] = hexRgb(h); doc.setTextColor(r,g,b); };
+  const setDraw = (h: string) => { const [r,g,b] = hexRgb(h); doc.setDrawColor(r,g,b); };
+
+  // ── HEADER (centered) ─────────────────────────────────────────────────────
+  const cx = pageW / 2;
+  let hy = margin;
+
+  doc.setFont(font, 'bold'); doc.setFontSize(22); setCol(DARK);
+  doc.text(resumeData.contact.name || 'Your Name', cx, hy + 22, { align: 'center' });
+  hy += 26;
+
+  const contactLine = [resumeData.contact.email, resumeData.contact.phone]
+    .filter(Boolean).join('   |   ');
+  doc.setFont(font, 'normal'); doc.setFontSize(9); setCol(MUTED);
+  doc.text(contactLine, cx, hy + 9, { align: 'center' });
+  hy += 15;
+
+  setDraw(RULE); doc.setLineWidth(0.6);
+  doc.line(margin, hy, pageW - margin, hy);
+  const bodyStartY = hy + 12;
+
+  // ── SECTION HEADER helper ─────────────────────────────────────────────────
+  const sectionHeader = (title: string, x: number, y: number, w: number): number => {
+    doc.setFont(font, 'bold'); doc.setFontSize(8); setCol(DARK);
+    doc.text(title.toUpperCase(), x, y + 8);
+    setDraw(RULE); doc.setLineWidth(0.4);
+    doc.line(x, y + 10, x + w, y + 10);
+    return y + 17;
+  };
+
+  // ── LEFT COLUMN ───────────────────────────────────────────────────────────
+  let ly = bodyStartY;
+  const lx = margin;
+
+  // LINKS
+  const links: { label: string; value: string }[] = [];
+  if (resumeData.contact.linkedin) links.push({ label: 'LinkedIn', value: resumeData.contact.linkedin });
+  if (resumeData.contact.website)  links.push({ label: 'Website',  value: resumeData.contact.website });
+  if (links.length > 0) {
+    ly = sectionHeader('LINKS', lx, ly, leftColW);
+    for (const lk of links) {
+      doc.setFont(font, 'bold'); doc.setFontSize(8.5); setCol(DARK);
+      doc.text(lk.label, lx, ly + 8.5);
+      ly += 11;
+      const vLines = doc.splitTextToSize(lk.value, leftColW);
+      doc.setFont(font, 'normal'); setCol(BODY);
+      doc.text(vLines, lx, ly);
+      ly += vLines.length * 10 + 4;
+    }
+    ly += 6;
+  }
+
+  // SKILLS
+  if (resumeData.skills?.length > 0) {
+    ly = sectionHeader('SKILLS', lx, ly, leftColW);
+    const skillLines = doc.splitTextToSize(resumeData.skills.join(' • '), leftColW);
+    doc.setFont(font, 'normal'); doc.setFontSize(8.5); setCol(BODY);
+    doc.text(skillLines, lx, ly);
+    ly += skillLines.length * 10.5 + 8;
+  }
+
+  // EDUCATION
+  if (resumeData.education?.length > 0) {
+    ly = sectionHeader('EDUCATION', lx, ly, leftColW);
+    for (const edu of resumeData.education) {
+      const degLines = doc.splitTextToSize(edu.degree, leftColW);
+      doc.setFont(font, 'bold'); doc.setFontSize(8.5); setCol(DARK);
+      doc.text(degLines, lx, ly);
+      ly += degLines.length * 10.5 + 2;
+
+      const schLines = doc.splitTextToSize(edu.school, leftColW);
+      doc.setFont(font, 'normal'); setCol(BODY);
+      doc.text(schLines, lx, ly);
+      ly += schLines.length * 10.5 + 2;
+
+      doc.setFontSize(8); setCol(MUTED);
+      doc.text(`${edu.startDate} – ${edu.endDate}`, lx, ly);
+      ly += 13;
+    }
+  }
+
+  // ── RIGHT COLUMN ──────────────────────────────────────────────────────────
+  let ry = bodyStartY;
+  const rx = rightColX;
+
+  // PROFILE
+  if (resumeData.summary) {
+    ry = sectionHeader('PROFILE', rx, ry, rightColW);
+    const sumLines = doc.splitTextToSize(resumeData.summary, rightColW);
+    doc.setFont(font, 'normal'); doc.setFontSize(9); setCol(BODY);
+    doc.text(sumLines, rx, ry);
+    ry += sumLines.length * 11 + 10;
+  }
+
+  // EXPERIENCE
+  if (resumeData.experience?.length > 0) {
+    ry = sectionHeader('EXPERIENCE', rx, ry, rightColW);
+    for (const role of resumeData.experience) {
+      // Company + dates row
+      doc.setFont(font, 'bold'); doc.setFontSize(9.5); setCol(DARK);
+      doc.text(role.company.toUpperCase(), rx, ry + 9.5);
+      const dateStr = `${role.startDate} – ${role.endDate}`;
+      doc.setFont(font, 'normal'); doc.setFontSize(8); setCol(MUTED);
+      const dw = doc.getTextWidth(dateStr);
+      doc.text(dateStr, rx + rightColW - dw, ry + 9.5);
+      ry += 13;
+
+      // Title
+      doc.setFont(font, 'bold'); doc.setFontSize(9); setCol(BODY);
+      doc.text(role.title, rx, ry + 9);
+      ry += 14;
+
+      // Bullets
+      doc.setFont(font, 'normal'); doc.setFontSize(8.5); setCol(BODY);
+      for (const b of (role.bullets ?? [])) {
+        const bLines = doc.splitTextToSize(`• ${b.text}`, rightColW - 6);
+        doc.text(bLines, rx + 4, ry);
+        ry += bLines.length * 10 + 2;
+      }
+      ry += 7;
+    }
+  }
+
+  return Buffer.from(doc.output('arraybuffer'));
+}
+
+// ─── EXECUTIVE SIDEBAR DOCX ───────────────────────────────────────────────────
+async function generateSidebarDocx(resumeData: ParsedResume): Promise<Buffer> {
+  const { Table, TableRow, TableCell, WidthType, AlignmentType } = await import('docx');
+  const font = 'Arial';
+  const DARK_HEX   = '1A202C';
+  const BODY_HEX   = '2D3748';
+  const MUTED_HEX  = '718096';
+
+  const sectionParagraph = (title: string) => new Paragraph({
+    children: [new TextRun({ text: title.toUpperCase(), bold: true, size: 17, font, color: DARK_HEX })],
+    border: { bottom: { color: 'CBD5E0', space: 1, style: BorderStyle.SINGLE, size: 4 } },
+    spacing: { before: 140, after: 60 },
+  });
+
+  const bodyPara = (text: string, bold = false, color = BODY_HEX, size = 18) =>
+    new Paragraph({
+      children: [new TextRun({ text, bold, size, font, color })],
+      spacing: { after: 40 },
+    });
+
+  // Left column children
+  const leftChildren: Paragraph[] = [];
+
+  // Header name paragraph (centered, spans full width — built separately)
+  const headerParagraphs: Paragraph[] = [
+    new Paragraph({
+      children: [new TextRun({ text: resumeData.contact.name || 'Your Name', bold: true, size: 44, font, color: DARK_HEX })],
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 60 },
+    }),
+    new Paragraph({
+      children: [new TextRun({
+        text: [resumeData.contact.email, resumeData.contact.phone].filter(Boolean).join('   |   '),
+        size: 18,
+        font,
+        color: MUTED_HEX,
+      })],
+      alignment: AlignmentType.CENTER,
+      spacing: { after: 120 },
+    }),
+  ];
+
+  // LINKS
+  const links: { label: string; value: string }[] = [];
+  if (resumeData.contact.linkedin) links.push({ label: 'LinkedIn', value: resumeData.contact.linkedin });
+  if (resumeData.contact.website)  links.push({ label: 'Website',  value: resumeData.contact.website });
+  if (links.length > 0) {
+    leftChildren.push(sectionParagraph('LINKS'));
+    for (const lk of links) {
+      leftChildren.push(bodyPara(lk.label, true, DARK_HEX, 17));
+      leftChildren.push(bodyPara(lk.value, false, BODY_HEX, 17));
+    }
+  }
+
+  // SKILLS
+  if (resumeData.skills?.length > 0) {
+    leftChildren.push(sectionParagraph('SKILLS'));
+    leftChildren.push(bodyPara(resumeData.skills.join(' • '), false, BODY_HEX, 17));
+  }
+
+  // EDUCATION
+  if (resumeData.education?.length > 0) {
+    leftChildren.push(sectionParagraph('EDUCATION'));
+    for (const edu of resumeData.education) {
+      leftChildren.push(bodyPara(edu.degree, true, DARK_HEX, 17));
+      leftChildren.push(bodyPara(edu.school, false, BODY_HEX, 17));
+      leftChildren.push(bodyPara(`${edu.startDate} – ${edu.endDate}`, false, MUTED_HEX, 16));
+    }
+  }
+
+  // Right column children
+  const rightChildren: Paragraph[] = [];
+
+  // PROFILE
+  if (resumeData.summary) {
+    rightChildren.push(sectionParagraph('PROFILE'));
+    rightChildren.push(bodyPara(resumeData.summary, false, BODY_HEX, 18));
+  }
+
+  // EXPERIENCE
+  if (resumeData.experience?.length > 0) {
+    rightChildren.push(sectionParagraph('EXPERIENCE'));
+    for (const role of resumeData.experience) {
+      rightChildren.push(new Paragraph({
+        children: [
+          new TextRun({ text: role.company.toUpperCase(), bold: true, size: 19, font, color: DARK_HEX }),
+          new TextRun({ text: `\t${role.startDate} – ${role.endDate}`, size: 16, font, color: MUTED_HEX }),
+        ],
+        spacing: { after: 30 },
+      }));
+      rightChildren.push(bodyPara(role.title, true, BODY_HEX, 18));
+      for (const b of (role.bullets ?? [])) {
+        rightChildren.push(new Paragraph({
+          children: [new TextRun({ text: b.text, size: 18, font, color: BODY_HEX })],
+          bullet: { level: 0 },
+          spacing: { after: 30 },
+        }));
+      }
+      rightChildren.push(new Paragraph({ children: [], spacing: { after: 80 } }));
+    }
+  }
+
+  // Two-column table body
+  const bodyTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 30, type: WidthType.PERCENTAGE },
+            children: leftChildren,
+            borders: {
+              top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+              bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+              left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+              right: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E0' },
+            },
+          }),
+          new TableCell({
+            width: { size: 70, type: WidthType.PERCENTAGE },
+            children: rightChildren,
+            borders: {
+              top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+              bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+              left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+              right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
+            },
+          }),
+        ],
+      }),
+    ],
+  });
+
+  const docxDoc = new Document({
+    sections: [{
+      children: [...headerParagraphs, bodyTable],
+    }],
+  });
+  return await Packer.toBuffer(docxDoc);
+}
+
 // PDF Generation with auto-fit
 // Strategy: measure all content at nominal sizes, compute total height,
 // then scale spacing (sectionGap, roleGap, bulletGap, lineHeight) uniformly
@@ -217,6 +503,7 @@ function spacingProfile(spacing: ResumeTemplate['spacing']): { sectionGap: numbe
 
 function generatePdf(resumeData: ParsedResume, templateId: string): Buffer {
   const template = RESUME_TEMPLATES[templateId] ?? RESUME_TEMPLATES['classic'];
+  if (template.layout === 'sidebar') return generateSidebarPdf(resumeData);
   const doc = new jsPDF({ unit: 'pt', format: 'letter' });
   const font = pdfFont(template);
 
@@ -393,6 +680,7 @@ function docxFont(template: ResumeTemplate): string {
 
 async function generateDocx(resumeData: ParsedResume, templateId: string): Promise<Buffer> {
   const template = RESUME_TEMPLATES[templateId] ?? RESUME_TEMPLATES['classic'];
+  if (template.layout === 'sidebar') return generateSidebarDocx(resumeData);
   const accentHex = template.accentColor.slice(1);
   const font = docxFont(template);
 

@@ -6,8 +6,8 @@ export interface ResumeTemplate {
   headingFont: string;
   accentColor: string;
   textColor: string;
-  sectionHeaderStyle: 'underline' | 'accent-bar' | 'thin-rule';
-  layout: 'single-column' | 'two-column-header';
+  sectionHeaderStyle: 'underline' | 'accent-bar' | 'thin-rule' | 'sidebar-rule';
+  layout: 'single-column' | 'two-column-header' | 'sidebar';
   spacing: 'compact' | 'normal' | 'relaxed';
   fontSize: {
     name: number;
@@ -74,6 +74,25 @@ export const RESUME_TEMPLATES: Record<string, ResumeTemplate> = {
       subheading: 10,
       body: 10,
       small: 9,
+    },
+  },
+  executive: {
+    id: 'executive',
+    name: 'Executive',
+    description: 'Two-column sidebar with centered header — links, skills and education on the left, profile and experience on the right',
+    fontFamily: '"Helvetica Neue", Arial, sans-serif',
+    headingFont: '"Helvetica Neue", Arial, sans-serif',
+    accentColor: '#1A202C',
+    textColor: '#2D3748',
+    sectionHeaderStyle: 'sidebar-rule',
+    layout: 'sidebar',
+    spacing: 'compact',
+    fontSize: {
+      name: 22,
+      heading: 8.5,
+      subheading: 9.5,
+      body: 9,
+      small: 8.5,
     },
   },
 };
