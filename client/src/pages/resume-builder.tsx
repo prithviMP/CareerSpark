@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -7,6 +7,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Collapsible,
   CollapsibleContent,
@@ -26,13 +32,16 @@ import {
   Trash2,
   MessageSquare,
   AlertCircle,
+  Sparkles,
+  X,
+  Send,
+  Zap,
 } from "lucide-react";
 import type { ParsedResume, ResumeRole, ResumeBullet, ResumeEducation } from "@shared/schema";
 import { RESUME_TEMPLATES } from "@shared/resume-templates";
 
 type Step = 1 | 2 | 3;
 
-// Tailor response type (mirrors server Zod schema)
 interface TailoredBullet {
   id: string;
   text: string;
@@ -50,11 +59,26 @@ interface TailorResponse {
   explanation: string;
 }
 
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+  action?: ChatAction | null;
+}
+
+interface ChatAction {
+  type: "update_bullet" | "update_summary" | "update_skills" | "update_role_bullets";
+  roleId?: string;
+  bulletId?: string;
+  newText?: string;
+  newSkills?: string[];
+  bullets?: Array<{ id: string; text: string }>;
+}
+
 function generateId(prefix: string) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-// Parsed Resume Confirmation View
+
 function ParsedPreview({ parsed, onConfirm, onBack }: {
   parsed: ParsedResume;
   onConfirm: () => void;
@@ -69,7 +93,6 @@ function ParsedPreview({ parsed, onConfirm, onBack }: {
       </div>
 
       <div className="border rounded-xl divide-y bg-card" data-testid="parsed-preview">
-        {/* Contact */}
         <div className="p-4 space-y-1">
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Contact</p>
           <p className="font-semibold text-base">{parsed.contact?.name || "—"}</p>
@@ -78,7 +101,6 @@ function ParsedPreview({ parsed, onConfirm, onBack }: {
           </p>
         </div>
 
-        {/* Summary */}
         {parsed.summary && (
           <div className="p-4 space-y-1">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Summary</p>
@@ -86,7 +108,6 @@ function ParsedPreview({ parsed, onConfirm, onBack }: {
           </div>
         )}
 
-        {/* Experience */}
         {parsed.experience?.length > 0 && (
           <div className="p-4 space-y-2">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Experience ({parsed.experience.length} roles)</p>
@@ -101,7 +122,6 @@ function ParsedPreview({ parsed, onConfirm, onBack }: {
           </div>
         )}
 
-        {/* Skills */}
         {parsed.skills?.length > 0 && (
           <div className="p-4 space-y-2">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Skills ({parsed.skills.length})</p>
@@ -114,7 +134,6 @@ function ParsedPreview({ parsed, onConfirm, onBack }: {
           </div>
         )}
 
-        {/* Education */}
         {parsed.education?.length > 0 && (
           <div className="p-4 space-y-1">
             <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Education</p>
@@ -140,7 +159,7 @@ function ParsedPreview({ parsed, onConfirm, onBack }: {
   );
 }
 
-// Step 1: Upload
+
 function UploadStep({ onComplete }: { onComplete: (parsed: ParsedResume, original?: string) => void }) {
   const [mode, setMode] = useState<"upload" | "paste">("upload");
   const [pasteText, setPasteText] = useState("");
@@ -190,7 +209,6 @@ function UploadStep({ onComplete }: { onComplete: (parsed: ParsedResume, origina
     if (file) handleFile(file);
   }, []);
 
-  // Show confirmation if we have a parsed preview
   if (parsedPreview) {
     return (
       <ParsedPreview
@@ -272,7 +290,7 @@ function UploadStep({ onComplete }: { onComplete: (parsed: ParsedResume, origina
   );
 }
 
-// Step 2: Template Picker
+
 function templateThumbnail(id: string) {
   if (id === "classic") return (
     <svg viewBox="0 0 120 160" className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
@@ -305,11 +323,9 @@ function templateThumbnail(id: string) {
   if (id === "executive") return (
     <svg viewBox="0 0 120 160" className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
       <rect width="120" height="160" fill="#fafafa" />
-      {/* Centered header */}
       <text x="60" y="16" fontSize="9" fontWeight="bold" fill="#1A202C" textAnchor="middle">John Smith</text>
       <text x="60" y="23" fontSize="5" fill="#718096" textAnchor="middle">john@email.com | 555-1234</text>
       <line x1="8" y1="27" x2="112" y2="27" stroke="#CBD5E0" strokeWidth="0.6" />
-      {/* Left sidebar */}
       <text x="8" y="36" fontSize="5" fontWeight="bold" fill="#1A202C">LINKS</text>
       <line x1="8" y1="37.5" x2="38" y2="37.5" stroke="#CBD5E0" strokeWidth="0.4" />
       <rect x="8" y="40" width="28" height="1.5" rx="0.5" fill="#999" />
@@ -323,9 +339,7 @@ function templateThumbnail(id: string) {
       <line x1="8" y1="77.5" x2="38" y2="77.5" stroke="#CBD5E0" strokeWidth="0.4" />
       <rect x="8" y="80" width="26" height="1.5" rx="0.5" fill="#555" />
       <rect x="8" y="83.5" width="20" height="1.5" rx="0.5" fill="#bbb" />
-      {/* Vertical divider */}
       <line x1="42" y1="30" x2="42" y2="152" stroke="#CBD5E0" strokeWidth="0.5" />
-      {/* Right column */}
       <text x="46" y="36" fontSize="5" fontWeight="bold" fill="#1A202C">PROFILE</text>
       <line x1="46" y1="37.5" x2="112" y2="37.5" stroke="#CBD5E0" strokeWidth="0.4" />
       <rect x="46" y="40" width="64" height="1.5" rx="0.5" fill="#999" />
@@ -393,21 +407,23 @@ function TemplateStep({ selectedTemplate, onSelect, onNext }: {
   );
 }
 
-// Resume Preview
+
 function ResumePreview({ data, templateId }: { data: ParsedResume; templateId: string }) {
   const tpl = RESUME_TEMPLATES[templateId] ?? RESUME_TEMPLATES["classic"];
 
-  const sectionHeaderClass = {
+  const sectionHeaderClassMap: Record<string, string> = {
     underline: "border-b-2 pb-1",
     "accent-bar": "pl-3 border-l-4",
     "thin-rule": "border-b pb-1 border-gray-200",
-  }[tpl.sectionHeaderStyle];
+  };
+  const sectionHeaderClass = sectionHeaderClassMap[tpl.sectionHeaderStyle] ?? "";
 
-  const sectionStyle = ({
+  const sectionStyleMap: Record<string, React.CSSProperties> = {
     underline: { borderColor: tpl.accentColor },
     "accent-bar": { borderColor: tpl.accentColor },
     "thin-rule": {},
-  } as Record<string, React.CSSProperties>)[tpl.sectionHeaderStyle];
+  };
+  const sectionStyle = sectionStyleMap[tpl.sectionHeaderStyle] ?? {};
 
   const nameStyle: React.CSSProperties = {
     fontSize: tpl.fontSize.name,
@@ -426,7 +442,6 @@ function ResumePreview({ data, templateId }: { data: ParsedResume; templateId: s
     letterSpacing: "0.05em",
   };
 
-  // ── Sidebar (Executive) layout ───────────────────────────────────────────
   if (tpl.layout === "sidebar") {
     const sidebarSectionTitle: React.CSSProperties = {
       fontSize: tpl.fontSize.heading,
@@ -449,7 +464,6 @@ function ResumePreview({ data, templateId }: { data: ParsedResume; templateId: s
         style={{ fontFamily: tpl.fontFamily, color: tpl.textColor, minHeight: 840, fontSize: 9 }}
         data-testid="resume-preview"
       >
-        {/* Centered header */}
         <div className="text-center px-6 pt-5 pb-3" style={{ borderBottom: "1px solid #CBD5E0" }}>
           <div style={nameStyle}>{data.contact?.name || "Your Name"}</div>
           <div style={{ fontSize: tpl.fontSize.small, color: "#718096" }} className="mt-1">
@@ -457,9 +471,7 @@ function ResumePreview({ data, templateId }: { data: ParsedResume; templateId: s
           </div>
         </div>
 
-        {/* Two-column body */}
         <div className="flex" style={{ minHeight: 780 }}>
-          {/* Left sidebar */}
           <div className="flex-none px-4 pt-4 space-y-4" style={{ width: "30%", borderRight: "1px solid #CBD5E0" }}>
             {links.length > 0 && (
               <div>
@@ -494,7 +506,6 @@ function ResumePreview({ data, templateId }: { data: ParsedResume; templateId: s
             )}
           </div>
 
-          {/* Right main */}
           <div className="flex-1 px-4 pt-4 space-y-4">
             {data.summary && (
               <div>
@@ -535,14 +546,12 @@ function ResumePreview({ data, templateId }: { data: ParsedResume; templateId: s
     );
   }
 
-  // ── Standard (single-column / two-column-header) layouts ─────────────────
   return (
     <div
       className="bg-white shadow-lg rounded p-8 leading-relaxed"
       style={{ fontFamily: tpl.fontFamily, color: tpl.textColor, minHeight: 840, fontSize: 10 }}
       data-testid="resume-preview"
     >
-      {/* Header */}
       <div className="mb-3">
         <div style={nameStyle}>{data.contact?.name || "Your Name"}</div>
         <div style={{ fontSize: tpl.fontSize.small, color: "#666" }} className="mt-1">
@@ -552,7 +561,6 @@ function ResumePreview({ data, templateId }: { data: ParsedResume; templateId: s
         </div>
       </div>
 
-      {/* Summary */}
       {data.summary && (
         <div className="mb-3">
           <div className={`mb-1 ${sectionHeaderClass}`} style={{ ...sectionTitleStyle, ...sectionStyle }}>Summary</div>
@@ -560,7 +568,6 @@ function ResumePreview({ data, templateId }: { data: ParsedResume; templateId: s
         </div>
       )}
 
-      {/* Experience */}
       {data.experience?.length > 0 && (
         <div className="mb-3">
           <div className={`mb-2 ${sectionHeaderClass}`} style={{ ...sectionTitleStyle, ...sectionStyle }}>Experience</div>
@@ -587,7 +594,6 @@ function ResumePreview({ data, templateId }: { data: ParsedResume; templateId: s
         </div>
       )}
 
-      {/* Skills */}
       {data.skills?.length > 0 && (
         <div className="mb-3">
           <div className={`mb-1 ${sectionHeaderClass}`} style={{ ...sectionTitleStyle, ...sectionStyle }}>Skills</div>
@@ -595,7 +601,6 @@ function ResumePreview({ data, templateId }: { data: ParsedResume; templateId: s
         </div>
       )}
 
-      {/* Education */}
       {data.education?.length > 0 && (
         <div className="mb-3">
           <div className={`mb-1 ${sectionHeaderClass}`} style={{ ...sectionTitleStyle, ...sectionStyle }}>Education</div>
@@ -614,7 +619,481 @@ function ResumePreview({ data, templateId }: { data: ParsedResume; templateId: s
   );
 }
 
-// Step 3: Editor
+
+const BULLET_AI_ACTIONS = [
+  "Make more impactful",
+  "Add metrics",
+  "Make concise",
+  "Rewrite for ATS",
+  "Improve wording",
+] as const;
+
+
+function BulletEditor({
+  bullet,
+  roleId,
+  bi,
+  changedBullets,
+  onTextChange,
+  onRemove,
+  onRevert,
+  onAIAction,
+  aiPendingId,
+}: {
+  bullet: ResumeBullet;
+  roleId: string;
+  bi: number;
+  changedBullets: Set<string>;
+  onTextChange: (roleId: string, bulletId: string, text: string) => void;
+  onRemove: (roleId: string, bulletId: string) => void;
+  onRevert: (roleId: string, bulletId: string) => void;
+  onAIAction: (roleId: string, bulletId: string, action: string) => void;
+  aiPendingId: string | null;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const showToolbar = hovered || focused;
+  const isPending = aiPendingId === bullet.id;
+
+  return (
+    <div
+      className="relative group"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      data-testid={`bullet-container-${bi}`}
+    >
+      {/* Floating toolbar above textarea */}
+      <div
+        className={`flex items-center gap-0.5 mb-0.5 transition-opacity duration-150 ${showToolbar ? "opacity-100" : "opacity-0 pointer-events-none"}`}
+        data-testid={`bullet-toolbar-${bi}`}
+      >
+        {/* AI Actions dropdown */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-6 w-6 text-primary/70 hover:text-primary hover:bg-primary/10"
+              disabled={isPending}
+              title="AI actions"
+              data-testid={`button-bullet-ai-${bi}`}
+            >
+              {isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-48">
+            {BULLET_AI_ACTIONS.map((action) => (
+              <DropdownMenuItem
+                key={action}
+                onClick={() => onAIAction(roleId, bullet.id, action)}
+                data-testid={`bullet-ai-action-${action.toLowerCase().replace(/\s+/g, "-")}`}
+              >
+                <Zap className="h-3 w-3 mr-2 text-primary" />
+                {action}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* Revert */}
+        {bullet.modified && changedBullets.has(bullet.id) && (
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-6 w-6 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+            onClick={() => onRevert(roleId, bullet.id)}
+            title="Revert to original"
+            data-testid={`button-revert-bullet-${bi}`}
+          >
+            <RotateCcw className="h-3 w-3" />
+          </Button>
+        )}
+
+        {/* Delete */}
+        <Button
+          size="icon"
+          variant="ghost"
+          className="h-6 w-6 text-destructive/60 hover:text-destructive hover:bg-destructive/10"
+          onClick={() => onRemove(roleId, bullet.id)}
+          title="Delete bullet"
+          data-testid={`button-remove-bullet-${bi}`}
+        >
+          <Trash2 className="h-3 w-3" />
+        </Button>
+
+        {bullet.modified && (
+          <Badge variant="outline" className="text-[9px] h-5 border-yellow-400 text-yellow-700 bg-yellow-50 ml-1">modified</Badge>
+        )}
+      </div>
+
+      {/* Full-width textarea */}
+      <Textarea
+        value={bullet.text}
+        onChange={(e) => onTextChange(roleId, bullet.id, e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        rows={2}
+        className={`text-xs w-full resize-none ${bullet.modified ? "bg-yellow-50 border-yellow-300" : ""} ${isPending ? "opacity-60" : ""}`}
+        data-testid={`textarea-bullet-${bi}`}
+        disabled={isPending}
+      />
+    </div>
+  );
+}
+
+function SummaryEditor({
+  value,
+  onChange,
+  onAIAction,
+  onRevert,
+  onDelete,
+  aiPending,
+  hasOriginal,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  onAIAction: (action: string) => void;
+  onRevert: () => void;
+  onDelete: () => void;
+  aiPending: boolean;
+  hasOriginal: boolean;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const showToolbar = hovered || focused;
+
+  const SUMMARY_AI_ACTIONS = [
+    "Make more impactful",
+    "Make concise",
+    "Improve wording",
+    "Rewrite for ATS",
+  ];
+
+  return (
+    <div
+      className="relative"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      data-testid="summary-editor"
+    >
+      <div className={`flex items-center gap-0.5 mb-0.5 transition-opacity duration-150 ${showToolbar ? "opacity-100" : "opacity-0 pointer-events-none"}`}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              size="icon"
+              variant="ghost"
+              className="h-6 w-6 text-primary/70 hover:text-primary hover:bg-primary/10"
+              disabled={aiPending}
+              title="AI improve summary"
+              data-testid="button-summary-ai"
+            >
+              {aiPending ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-48">
+            {SUMMARY_AI_ACTIONS.map((action) => (
+              <DropdownMenuItem
+                key={action}
+                onClick={() => onAIAction(action)}
+                data-testid={`summary-ai-action-${action.toLowerCase().replace(/\s+/g, "-")}`}
+              >
+                <Zap className="h-3 w-3 mr-2 text-primary" />
+                {action}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {hasOriginal && (
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-6 w-6 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
+            onClick={onRevert}
+            title="Revert summary to original"
+            data-testid="button-revert-summary"
+          >
+            <RotateCcw className="h-3 w-3" />
+          </Button>
+        )}
+
+        <Button
+          size="icon"
+          variant="ghost"
+          className="h-6 w-6 text-destructive/60 hover:text-destructive hover:bg-destructive/10"
+          onClick={onDelete}
+          title="Clear summary"
+          data-testid="button-delete-summary"
+        >
+          <Trash2 className="h-3 w-3" />
+        </Button>
+      </div>
+
+      <Textarea
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        placeholder="Professional summary…"
+        rows={3}
+        className={`text-xs resize-none w-full ${aiPending ? "opacity-60" : ""}`}
+        data-testid="textarea-summary"
+        disabled={aiPending}
+      />
+    </div>
+  );
+}
+
+function ChatDiffPreview({ action, resumeData }: { action: ChatAction; resumeData: ParsedResume }) {
+  if (action.type === "update_summary" && action.newText) {
+    return (
+      <div className="mt-2 space-y-1.5 text-xs border rounded-md overflow-hidden">
+        <div className="bg-red-50 px-2 py-1 text-red-700 line-through opacity-70">{resumeData.summary?.slice(0, 120)}{(resumeData.summary?.length ?? 0) > 120 ? "…" : ""}</div>
+        <div className="bg-green-50 px-2 py-1 text-green-800">{action.newText.slice(0, 120)}{action.newText.length > 120 ? "…" : ""}</div>
+      </div>
+    );
+  }
+  if (action.type === "update_bullet" && action.roleId && action.bulletId && action.newText) {
+    const role = resumeData.experience.find((r) => r.id === action.roleId);
+    const bullet = role?.bullets.find((b) => b.id === action.bulletId);
+    if (!bullet) return null;
+    return (
+      <div className="mt-2 space-y-1.5 text-xs border rounded-md overflow-hidden">
+        <div className="bg-red-50 px-2 py-1 text-red-700 line-through opacity-70">{bullet.text.slice(0, 120)}{bullet.text.length > 120 ? "…" : ""}</div>
+        <div className="bg-green-50 px-2 py-1 text-green-800">{action.newText.slice(0, 120)}{action.newText.length > 120 ? "…" : ""}</div>
+      </div>
+    );
+  }
+  if (action.type === "update_role_bullets" && action.roleId && action.bullets) {
+    const role = resumeData.experience.find((r) => r.id === action.roleId);
+    if (!role) return null;
+    const changed = action.bullets.filter((nb) => {
+      const orig = role.bullets.find((b) => b.id === nb.id);
+      return orig && orig.text !== nb.text;
+    });
+    return (
+      <div className="mt-2 space-y-1 text-xs">
+        <p className="text-muted-foreground">{changed.length} bullet{changed.length !== 1 ? "s" : ""} will be updated in <strong>{role.title}</strong></p>
+        {changed.slice(0, 2).map((nb) => {
+          const orig = role.bullets.find((b) => b.id === nb.id);
+          return (
+            <div key={nb.id} className="border rounded overflow-hidden">
+              <div className="bg-red-50 px-2 py-0.5 text-red-700 line-through opacity-70 truncate">{orig?.text}</div>
+              <div className="bg-green-50 px-2 py-0.5 text-green-800 truncate">{nb.text}</div>
+            </div>
+          );
+        })}
+        {changed.length > 2 && <p className="text-muted-foreground">+{changed.length - 2} more…</p>}
+      </div>
+    );
+  }
+  if (action.type === "update_skills" && action.newSkills) {
+    return (
+      <div className="mt-2 text-xs text-muted-foreground">
+        Skills will be updated to: {action.newSkills.slice(0, 5).join(", ")}{action.newSkills.length > 5 ? ` +${action.newSkills.length - 5} more` : ""}
+      </div>
+    );
+  }
+  return null;
+}
+
+function FloatingChat({
+  resumeData,
+  onApplyAction,
+}: {
+  resumeData: ParsedResume;
+  onApplyAction: (action: ChatAction) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [input, setInput] = useState("");
+  const [pending, setPending] = useState(false);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
+
+  const QUICK_REPLIES = [
+    "Help me improve my summary",
+    "Optimize for a job description",
+    "Make my bullets more impactful",
+    "Suggest missing achievements",
+  ];
+
+  useEffect(() => {
+    if (open && messages.length === 0) {
+      const roleNames = resumeData.experience?.slice(0, 2).map((r) => `${r.title} at ${r.company}`).join(", ") || "your experience";
+      setMessages([{
+        role: "assistant",
+        content: `Hi! I'm your resume coach. I can see your resume with ${resumeData.experience?.length || 0} experience roles (${roleNames}).\n\nI can help you:\n- Tailor your summary or skills\n- Improve bullets for a specific role\n- Optimize for a job description\n- Suggest missing achievements\n\nWhat would you like to work on?`,
+        action: null,
+      }]);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const sendMessage = async (text: string) => {
+    if (!text.trim() || pending) return;
+    const userMsg: ChatMessage = { role: "user", content: text };
+    const next = [...messages, userMsg];
+    setMessages(next);
+    setInput("");
+    setPending(true);
+
+    try {
+      const res = await apiRequest("POST", "/api/resume/chat", {
+        messages: next.map((m) => ({ role: m.role, content: m.content })),
+        resumeData,
+      });
+      const data = await res.json() as { text: string; action: ChatAction | null };
+      setMessages((prev) => [...prev, { role: "assistant", content: data.text, action: data.action }]);
+    } catch {
+      toast({ title: "Chat error", description: "Failed to get response", variant: "destructive" });
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const applyAction = (action: ChatAction, msgIdx: number) => {
+    onApplyAction(action);
+    setMessages((prev) => prev.map((m, i) => i === msgIdx ? { ...m, action: null } : m).concat([{
+      role: "assistant",
+      content: "Done! Changes applied to your resume. You can see them in the editor and preview.",
+      action: null,
+    }]));
+    toast({ title: "Changes applied!", description: "Resume updated successfully." });
+  };
+
+  const dismissAction = (msgIdx: number) => {
+    setMessages((prev) => prev.map((m, i) => i === msgIdx ? { ...m, action: null } : m));
+  };
+
+  return (
+    <>
+      <button
+        onClick={() => setOpen((p) => !p)}
+        className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-primary text-primary-foreground shadow-lg flex items-center justify-center hover:scale-105 transition-transform"
+        data-testid="button-floating-chat"
+        title="AI Resume Assistant"
+      >
+        {open ? <X className="h-6 w-6" /> : <MessageSquare className="h-6 w-6" />}
+      </button>
+
+      {open && (
+        <div
+          className="fixed bottom-24 right-6 z-50 w-96 max-h-[70vh] bg-background border rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+          data-testid="panel-floating-chat"
+        >
+          <div className="flex items-center justify-between px-4 py-3 border-b bg-primary/5">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-primary" />
+              <span className="font-semibold text-sm">AI Resume Coach</span>
+            </div>
+            <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setOpen(false)} data-testid="button-close-chat">
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-3 space-y-3 min-h-0">
+            {messages.map((msg, idx) => (
+              <div key={idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                <div
+                  className={`max-w-[90%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${
+                    msg.role === "user"
+                      ? "bg-primary text-primary-foreground rounded-br-sm"
+                      : "bg-muted text-foreground rounded-bl-sm"
+                  }`}
+                  data-testid={`chat-message-${idx}`}
+                >
+                  <p className="whitespace-pre-wrap">{msg.content}</p>
+                  {msg.action && (
+                    <>
+                      <ChatDiffPreview action={msg.action} resumeData={resumeData} />
+                      <div className="mt-2 pt-2 border-t border-border/30 flex gap-2">
+                        <Button
+                          size="sm"
+                          className="h-6 text-xs"
+                          onClick={() => applyAction(msg.action!, idx)}
+                          data-testid="button-apply-chat-action"
+                        >
+                          Apply changes
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 text-xs"
+                          onClick={() => dismissAction(idx)}
+                          data-testid="button-skip-chat-action"
+                        >
+                          Skip
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+            {pending && (
+              <div className="flex justify-start">
+                <div className="bg-muted rounded-2xl rounded-bl-sm px-3 py-2 flex items-center gap-1" data-testid="status-chat-pending">
+                  <span className="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+                  <span className="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
+                  <span className="w-1.5 h-1.5 bg-primary/60 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+                </div>
+              </div>
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+
+          {messages.length <= 1 && !pending && (
+            <div className="px-3 pb-2 flex flex-wrap gap-1.5">
+              {QUICK_REPLIES.map((qr) => (
+                <button
+                  key={qr}
+                  onClick={() => sendMessage(qr)}
+                  className="text-xs bg-primary/10 text-primary rounded-full px-2.5 py-1 hover:bg-primary/20 transition-colors"
+                  data-testid={`quick-reply-${qr.toLowerCase().replace(/\s+/g, "-")}`}
+                >
+                  {qr}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="p-3 border-t flex gap-2">
+            <Textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  sendMessage(input);
+                }
+              }}
+              placeholder="Ask me anything about your resume…"
+              rows={1}
+              className="text-xs resize-none flex-1 min-h-0"
+              disabled={pending}
+              data-testid="input-chat-message"
+            />
+            <Button
+              size="icon"
+              className="h-8 w-8 flex-shrink-0 self-end"
+              onClick={() => sendMessage(input)}
+              disabled={!input.trim() || pending}
+              data-testid="button-send-chat"
+            >
+              <Send className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+
 function EditorStep({ resumeData, setResumeData, templateId }: {
   resumeData: ParsedResume;
   setResumeData: (d: ParsedResume) => void;
@@ -633,6 +1112,12 @@ function EditorStep({ resumeData, setResumeData, templateId }: {
   const [lastExplanation, setLastExplanation] = useState<string>("");
   const [changedBullets, setChangedBullets] = useState<Set<string>>(new Set());
   const [originalBullets, setOriginalBullets] = useState<Map<string, string>>(new Map());
+  const [originalSummary, setOriginalSummary] = useState<string | null>(null);
+  const [bulletAIPendingId, setBulletAIPendingId] = useState<string | null>(null);
+  const [summaryAIPending, setSummaryAIPending] = useState(false);
+  const [roleAIPendingId, setRoleAIPendingId] = useState<string | null>(null);
+  const [roleJDInputId, setRoleJDInputId] = useState<string | null>(null);
+  const [roleJDText, setRoleJDText] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -691,6 +1176,180 @@ function EditorStep({ resumeData, setResumeData, templateId }: {
           : r
       ),
     });
+  };
+
+  // Per-bullet AI action
+  const handleBulletAIAction = async (roleId: string, bulletId: string, action: string) => {
+    const role = resumeData.experience.find((r) => r.id === roleId);
+    const bullet = role?.bullets.find((b) => b.id === bulletId);
+    if (!bullet) return;
+
+    setBulletAIPendingId(bulletId);
+    try {
+      const res = await apiRequest("POST", "/api/resume/ai-action", {
+        scope: "bullet",
+        action,
+        content: bullet.text,
+      });
+      const data = await res.json() as { result: string };
+      const newOriginals = new Map(originalBullets);
+      if (!newOriginals.has(bulletId)) newOriginals.set(bulletId, bullet.text);
+      setOriginalBullets(newOriginals);
+      setChangedBullets((prev) => { const s = new Set(prev); s.add(bulletId); return s; });
+      setResumeData({
+        ...resumeData,
+        experience: resumeData.experience.map((r) =>
+          r.id === roleId
+            ? { ...r, bullets: r.bullets.map((b) => b.id === bulletId ? { ...b, text: data.result, modified: true } : b) }
+            : r
+        ),
+      });
+      toast({ title: "Bullet improved!", description: `Action: ${action}` });
+    } catch (err) {
+      toast({ title: "AI action failed", description: err instanceof Error ? err.message : "Unknown error", variant: "destructive" });
+    } finally {
+      setBulletAIPendingId(null);
+    }
+  };
+
+  const handleSummaryAIAction = async (action: string) => {
+    if (!resumeData.summary) return;
+    setSummaryAIPending(true);
+    try {
+      const res = await apiRequest("POST", "/api/resume/ai-action", {
+        scope: "summary",
+        action,
+        content: resumeData.summary,
+      });
+      const data = await res.json() as { result: string };
+      if (originalSummary === null) setOriginalSummary(resumeData.summary);
+      setResumeData({ ...resumeData, summary: data.result });
+      toast({ title: "Summary improved!", description: `Action: ${action}` });
+    } catch (err) {
+      toast({ title: "AI action failed", description: err instanceof Error ? err.message : "Unknown error", variant: "destructive" });
+    } finally {
+      setSummaryAIPending(false);
+    }
+  };
+
+  const handleRevertSummary = () => {
+    if (originalSummary !== null) {
+      setResumeData({ ...resumeData, summary: originalSummary });
+      setOriginalSummary(null);
+    }
+  };
+
+  // Per-role AI action
+  const ROLE_AI_ACTIONS = ["Improve all bullets", "Tailor to job description", "Suggest missing achievements"];
+
+  const handleRoleAIAction = async (roleId: string, action: string, jd?: string) => {
+    const role = resumeData.experience.find((r) => r.id === roleId);
+    if (!role) return;
+
+    if (action === "Tailor to job description" && !jd) {
+      setRoleJDInputId(roleId);
+      return;
+    }
+
+    setRoleAIPendingId(roleId);
+    setRoleJDInputId(null);
+    try {
+      const res = await apiRequest("POST", "/api/resume/ai-action", {
+        scope: "role",
+        action,
+        content: JSON.stringify(role),
+        context: jd,
+        roleData: {
+          title: role.title,
+          company: role.company,
+          bullets: role.bullets.map((b) => ({ id: b.id, text: b.text })),
+        },
+      });
+      const data = await res.json() as { result: Array<{ id: string; text: string }> };
+
+      const newOriginals = new Map(originalBullets);
+      const newChanged = new Set(changedBullets);
+
+      const bulletMap = new Map(data.result.map((b) => [b.id, b.text]));
+      const updatedBullets = role.bullets.map((b) => {
+        const newText = bulletMap.get(b.id);
+        if (newText && newText !== b.text) {
+          if (!newOriginals.has(b.id)) newOriginals.set(b.id, b.text);
+          newChanged.add(b.id);
+          return { ...b, text: newText, modified: true };
+        }
+        return b;
+      });
+
+      // Handle suggested new bullets (ids like new_1, new_2)
+      const newBullets = data.result
+        .filter((b) => b.id.startsWith("new_"))
+        .map((b) => ({ id: generateId("bullet"), text: b.text, modified: true }));
+
+      setOriginalBullets(newOriginals);
+      setChangedBullets(newChanged);
+      setResumeData({
+        ...resumeData,
+        experience: resumeData.experience.map((r) =>
+          r.id === roleId ? { ...r, bullets: [...updatedBullets, ...newBullets] } : r
+        ),
+      });
+      toast({ title: "Role updated!", description: `${action} applied to ${role.title} at ${role.company}` });
+    } catch (err) {
+      toast({ title: "AI action failed", description: err instanceof Error ? err.message : "Unknown error", variant: "destructive" });
+    } finally {
+      setRoleAIPendingId(null);
+      setRoleJDText("");
+    }
+  };
+
+  // Apply action from chat assistant
+  const handleChatAction = (action: ChatAction) => {
+    if (action.type === "update_bullet" && action.roleId && action.bulletId && action.newText) {
+      const role = resumeData.experience.find((r) => r.id === action.roleId);
+      const bullet = role?.bullets.find((b) => b.id === action.bulletId);
+      if (bullet) {
+        const newOriginals = new Map(originalBullets);
+        if (!newOriginals.has(action.bulletId)) newOriginals.set(action.bulletId, bullet.text);
+        setOriginalBullets(newOriginals);
+        setChangedBullets((prev) => { const s = new Set(prev); s.add(action.bulletId!); return s; });
+      }
+      setResumeData({
+        ...resumeData,
+        experience: resumeData.experience.map((r) =>
+          r.id === action.roleId
+            ? { ...r, bullets: r.bullets.map((b) => b.id === action.bulletId ? { ...b, text: action.newText!, modified: true } : b) }
+            : r
+        ),
+      });
+    } else if (action.type === "update_summary" && action.newText) {
+      setResumeData({ ...resumeData, summary: action.newText });
+    } else if (action.type === "update_skills" && action.newSkills) {
+      setResumeData({ ...resumeData, skills: action.newSkills });
+    } else if (action.type === "update_role_bullets" && action.roleId && action.bullets) {
+      const role = resumeData.experience.find((r) => r.id === action.roleId);
+      if (!role) return;
+      const newOriginals = new Map(originalBullets);
+      const newChanged = new Set(changedBullets);
+      const bulletMap = new Map(action.bullets.map((b) => [b.id, b.text]));
+      const updatedBullets = role.bullets.map((b) => {
+        const newText = bulletMap.get(b.id);
+        if (newText) {
+          if (!newOriginals.has(b.id)) newOriginals.set(b.id, b.text);
+          newChanged.add(b.id);
+          return { ...b, text: newText, modified: true };
+        }
+        return b;
+      });
+      setOriginalBullets(newOriginals);
+      setChangedBullets(newChanged);
+      setResumeData({
+        ...resumeData,
+        experience: resumeData.experience.map((r) =>
+          r.id === action.roleId ? { ...r, bullets: updatedBullets } : r
+        ),
+      });
+    }
   };
 
   const handleTailor = async () => {
@@ -801,13 +1460,14 @@ function EditorStep({ resumeData, setResumeData, templateId }: {
                 />
               ))}
             </div>
-            <Textarea
+            <SummaryEditor
               value={resumeData.summary ?? ""}
-              onChange={(e) => updateSummary(e.target.value)}
-              placeholder="Professional summary…"
-              rows={3}
-              className="text-xs resize-none"
-              data-testid="textarea-summary"
+              onChange={updateSummary}
+              onAIAction={handleSummaryAIAction}
+              onRevert={handleRevertSummary}
+              onDelete={() => { if (originalSummary === null) setOriginalSummary(resumeData.summary); setResumeData({ ...resumeData, summary: "" }); }}
+              aiPending={summaryAIPending}
+              hasOriginal={originalSummary !== null}
             />
           </CollapsibleContent>
         </Collapsible>
@@ -825,60 +1485,119 @@ function EditorStep({ resumeData, setResumeData, templateId }: {
           <CollapsibleContent className="px-2 space-y-4 mt-2">
             {resumeData.experience?.map((role, ri) => (
               <div key={role.id} className="border rounded-lg p-3 space-y-2 bg-muted/20">
-                <div className="grid grid-cols-2 gap-2">
-                  <Input
-                    value={role.title}
-                    onChange={(e) => setResumeData({ ...resumeData, experience: resumeData.experience.map((r, i) => i === ri ? { ...r, title: e.target.value } : r) })}
-                    placeholder="Job Title"
-                    className="h-7 text-xs"
-                    data-testid={`input-role-title-${ri}`}
-                  />
-                  <Input
-                    value={role.company}
-                    onChange={(e) => setResumeData({ ...resumeData, experience: resumeData.experience.map((r, i) => i === ri ? { ...r, company: e.target.value } : r) })}
-                    placeholder="Company"
-                    className="h-7 text-xs"
-                    data-testid={`input-role-company-${ri}`}
-                  />
-                  <Input
-                    value={role.startDate}
-                    onChange={(e) => setResumeData({ ...resumeData, experience: resumeData.experience.map((r, i) => i === ri ? { ...r, startDate: e.target.value } : r) })}
-                    placeholder="Start Date"
-                    className="h-7 text-xs"
-                    data-testid={`input-role-start-${ri}`}
-                  />
-                  <Input
-                    value={role.endDate}
-                    onChange={(e) => setResumeData({ ...resumeData, experience: resumeData.experience.map((r, i) => i === ri ? { ...r, endDate: e.target.value } : r) })}
-                    placeholder="End Date"
-                    className="h-7 text-xs"
-                    data-testid={`input-role-end-${ri}`}
-                  />
+                {/* Role header with AI actions button */}
+                <div className="flex items-center gap-2 justify-between">
+                  <div className="grid grid-cols-2 gap-2 flex-1">
+                    <Input
+                      value={role.title}
+                      onChange={(e) => setResumeData({ ...resumeData, experience: resumeData.experience.map((r, i) => i === ri ? { ...r, title: e.target.value } : r) })}
+                      placeholder="Job Title"
+                      className="h-7 text-xs"
+                      data-testid={`input-role-title-${ri}`}
+                    />
+                    <Input
+                      value={role.company}
+                      onChange={(e) => setResumeData({ ...resumeData, experience: resumeData.experience.map((r, i) => i === ri ? { ...r, company: e.target.value } : r) })}
+                      placeholder="Company"
+                      className="h-7 text-xs"
+                      data-testid={`input-role-company-${ri}`}
+                    />
+                    <Input
+                      value={role.startDate}
+                      onChange={(e) => setResumeData({ ...resumeData, experience: resumeData.experience.map((r, i) => i === ri ? { ...r, startDate: e.target.value } : r) })}
+                      placeholder="Start Date"
+                      className="h-7 text-xs"
+                      data-testid={`input-role-start-${ri}`}
+                    />
+                    <Input
+                      value={role.endDate}
+                      onChange={(e) => setResumeData({ ...resumeData, experience: resumeData.experience.map((r, i) => i === ri ? { ...r, endDate: e.target.value } : r) })}
+                      placeholder="End Date"
+                      className="h-7 text-xs"
+                      data-testid={`input-role-end-${ri}`}
+                    />
+                  </div>
+                  {/* Per-role AI actions */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        size="icon"
+                        variant="outline"
+                        className="h-8 w-8 flex-shrink-0 self-start mt-0"
+                        disabled={roleAIPendingId === role.id}
+                        title="AI actions for this role"
+                        data-testid={`button-role-ai-${ri}`}
+                      >
+                        {roleAIPendingId === role.id
+                          ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          : <Sparkles className="h-3.5 w-3.5" />}
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-52">
+                      {ROLE_AI_ACTIONS.map((action) => (
+                        <DropdownMenuItem
+                          key={action}
+                          onClick={() => handleRoleAIAction(role.id, action)}
+                          data-testid={`role-ai-action-${action.toLowerCase().replace(/\s+/g, "-")}`}
+                        >
+                          <Zap className="h-3 w-3 mr-2 text-primary" />
+                          {action}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
-                <div className="space-y-1">
-                  {role.bullets?.map((bullet, bi) => (
-                    <div key={bullet.id} className="flex gap-1 items-start">
-                      <Textarea
-                        value={bullet.text}
-                        onChange={(e) => updateBulletText(role.id, bullet.id, e.target.value)}
-                        rows={2}
-                        className={`text-xs flex-1 resize-none ${bullet.modified ? "bg-yellow-50 border-yellow-300" : ""}`}
-                        data-testid={`textarea-bullet-${bi}`}
-                      />
-                      <div className="flex flex-col gap-1">
-                        {bullet.modified && changedBullets.has(bullet.id) && (
-                          <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => revertBullet(role.id, bullet.id)} data-testid={`button-revert-bullet-${bi}`} title="Revert to original">
-                            <RotateCcw className="h-3 w-3" />
-                          </Button>
-                        )}
-                        <Button size="icon" variant="ghost" className="h-6 w-6 text-destructive/60" onClick={() => removeBullet(role.id, bullet.id)} data-testid={`button-remove-bullet-${bi}`}>
-                          <Trash2 className="h-3 w-3" />
-                        </Button>
-                      </div>
-                      {bullet.modified && (
-                        <Badge variant="outline" className="text-[9px] h-5 self-start border-yellow-400 text-yellow-700 bg-yellow-50">modified</Badge>
-                      )}
+
+                {/* Inline JD input for "Tailor to job description" */}
+                {roleJDInputId === role.id && (
+                  <div className="space-y-1.5 border rounded-md p-2 bg-primary/5">
+                    <p className="text-xs font-medium text-primary">Paste the job description to tailor this role:</p>
+                    <Textarea
+                      value={roleJDText}
+                      onChange={(e) => setRoleJDText(e.target.value)}
+                      placeholder="Paste job description here…"
+                      rows={3}
+                      className="text-xs resize-none"
+                      data-testid={`textarea-role-jd-${ri}`}
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        className="h-6 text-xs"
+                        onClick={() => handleRoleAIAction(role.id, "Tailor to job description", roleJDText)}
+                        disabled={!roleJDText.trim()}
+                        data-testid={`button-role-jd-submit-${ri}`}
+                      >
+                        <Wand2 className="h-3 w-3 mr-1" /> Tailor
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 text-xs"
+                        onClick={() => { setRoleJDInputId(null); setRoleJDText(""); }}
+                        data-testid={`button-role-jd-cancel-${ri}`}
+                      >
+                        Cancel
+                      </Button>
                     </div>
+                  </div>
+                )}
+
+                {/* Bullets */}
+                <div className="space-y-2">
+                  {role.bullets?.map((bullet, bi) => (
+                    <BulletEditor
+                      key={bullet.id}
+                      bullet={bullet}
+                      roleId={role.id}
+                      bi={bi}
+                      changedBullets={changedBullets}
+                      onTextChange={updateBulletText}
+                      onRemove={removeBullet}
+                      onRevert={revertBullet}
+                      onAIAction={handleBulletAIAction}
+                      aiPendingId={bulletAIPendingId}
+                    />
                   ))}
                   <Button size="sm" variant="outline" className="h-6 text-xs w-full" onClick={() => addBullet(role.id)} data-testid={`button-add-bullet-${ri}`}>
                     <Plus className="h-3 w-3 mr-1" /> Add bullet
@@ -935,7 +1654,7 @@ function EditorStep({ resumeData, setResumeData, templateId }: {
           </CollapsibleContent>
         </Collapsible>
 
-        {/* AI Chat Drawer */}
+        {/* AI Tailor Drawer (existing bottom-drawer kept as-is) */}
         <div className="mt-auto pt-2">
           <Button variant="outline" className="w-full justify-between" onClick={() => setChatOpen((p) => !p)} data-testid="button-toggle-ai-chat">
             <span className="flex items-center gap-2">
@@ -958,7 +1677,6 @@ function EditorStep({ resumeData, setResumeData, templateId }: {
                 disabled={tailorPending}
               />
 
-              {/* Status feedback */}
               {tailorPending && (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="status-tailor-progress">
                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -1030,11 +1748,14 @@ function EditorStep({ resumeData, setResumeData, templateId }: {
           </div>
         </div>
       </div>
+
+      {/* Floating AI Chat Assistant */}
+      <FloatingChat resumeData={resumeData} onApplyAction={handleChatAction} />
     </div>
   );
 }
 
-// Main Page
+
 export default function ResumeBuilder() {
   const [step, setStep] = useState<Step>(1);
   const [resumeData, setResumeData] = useState<ParsedResume | null>(null);
@@ -1058,7 +1779,7 @@ export default function ResumeBuilder() {
       });
       queryClient.invalidateQueries({ queryKey: ["/api/resume"] });
     } catch (_) {
-      // Non-fatal — user can still continue
+      // Non-fatal
     }
     setStep(2);
   };

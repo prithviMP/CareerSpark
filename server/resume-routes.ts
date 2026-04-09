@@ -26,7 +26,7 @@ function getOpenAI() {
 }
 
 async function openAIWithFallback(
-  messages: { role: 'system' | 'user'; content: string }[],
+  messages: { role: 'system' | 'user' | 'assistant'; content: string }[],
   opts: { temperature?: number; response_format?: { type: string } } = {}
 ): Promise<string> {
   const client = getOpenAI();
@@ -1034,6 +1034,172 @@ Rules:
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : 'Unknown error';
       console.error('DOCX export error:', message);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // POST /api/resume/ai-action - scoped AI actions (bullet, role, summary)
+  app.post('/api/resume/ai-action', async (req, res) => {
+    try {
+      const body = req.body as {
+        scope: 'bullet' | 'role' | 'summary';
+        action: string;
+        content: string;
+        context?: string; // optional job description or extra context
+        roleData?: { title: string; company: string; bullets: Array<{ id: string; text: string }> };
+      };
+
+      if (!body.scope || !body.action || !body.content) {
+        return res.status(400).json({ error: 'scope, action, and content are required' });
+      }
+
+      let systemPrompt = '';
+      let userMessage = '';
+
+      if (body.scope === 'bullet') {
+        const actionInstructions: Record<string, string> = {
+          'Make more impactful': 'Rewrite this resume bullet to be more impactful and results-oriented. Use strong action verbs and quantify achievements where possible.',
+          'Add metrics': 'Rewrite this resume bullet to include specific metrics, numbers, or percentages to demonstrate measurable impact. If you must estimate, use realistic ranges.',
+          'Make concise': 'Rewrite this resume bullet to be more concise while preserving all key information. Aim for one clear, punchy sentence.',
+          'Rewrite for ATS': 'Rewrite this resume bullet to be ATS-optimized with relevant keywords and standard phrasing that applicant tracking systems recognize.',
+          'Improve wording': 'Rewrite this resume bullet with stronger, more professional wording. Use industry-standard action verbs and clear language.',
+        };
+        const instruction = actionInstructions[body.action] || body.action;
+        systemPrompt = `You are an expert resume writer. ${instruction} Return ONLY the improved bullet text with no prefix, no bullet character, no explanation. Just the plain improved text.`;
+        userMessage = `Original bullet: ${body.content}${body.context ? `\n\nJob context: ${body.context}` : ''}`;
+      } else if (body.scope === 'role') {
+        const actionInstructions: Record<string, string> = {
+          'Improve all bullets': 'Improve all bullet points for this role to be more impactful, results-oriented, and professional. Use strong action verbs.',
+          'Tailor to job description': 'Rewrite all bullet points for this role to align with the provided job description, mirroring its keywords and requirements naturally.',
+          'Suggest missing achievements': 'Based on the role title, company, and existing bullets, suggest 2-3 additional achievement-focused bullet points that would strengthen this resume section.',
+        };
+        const instruction = actionInstructions[body.action] || body.action;
+        systemPrompt = `You are an expert resume writer. ${instruction}
+
+Return ONLY valid JSON in this exact format:
+{
+  "bullets": [
+    { "id": "string (original id or new_1, new_2 for additions)", "text": "string (improved text)" }
+  ]
+}
+
+No markdown, no explanation outside the JSON.`;
+        const roleJson = body.roleData ? JSON.stringify(body.roleData, null, 2) : body.content;
+        userMessage = `Role data:\n${roleJson}${body.context ? `\n\nJob description:\n${body.context}` : ''}`;
+      } else if (body.scope === 'summary') {
+        systemPrompt = `You are an expert resume writer. Improve the provided professional summary based on the instruction. Return ONLY the improved summary text with no explanation.`;
+        userMessage = `Summary: ${body.content}\nInstruction: ${body.action}${body.context ? `\n\nContext: ${body.context}` : ''}`;
+      }
+
+      const raw = await openAIWithFallback(
+        [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userMessage },
+        ],
+        { temperature: 0.4 }
+      );
+      const cleaned = raw.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+
+      if (body.scope === 'bullet' || body.scope === 'summary') {
+        if (!cleaned) return res.status(500).json({ error: 'AI returned empty response' });
+        res.json({ result: cleaned });
+      } else {
+        // role scope — parse and validate JSON bullets
+        try {
+          const parsed = JSON.parse(cleaned) as unknown;
+          const BulletsSchema = z.object({ bullets: z.array(z.object({ id: z.string(), text: z.string() })) });
+          const valid = BulletsSchema.parse(parsed);
+          res.json({ result: valid.bullets });
+        } catch {
+          res.status(500).json({ error: 'AI returned invalid JSON for role action' });
+        }
+      }
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      console.error('AI action error:', message);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // POST /api/resume/chat - conversational AI assistant
+  app.post('/api/resume/chat', async (req, res) => {
+    try {
+      const body = req.body as {
+        messages: Array<{ role: 'user' | 'assistant'; content: string }>;
+        resumeData: ParsedResume;
+      };
+
+      if (!body.messages || !body.resumeData) {
+        return res.status(400).json({ error: 'messages and resumeData are required' });
+      }
+
+      // Build a rich resume context with actual IDs so the AI can reference specific bullets
+      const resumeContext = JSON.stringify({
+        contact: { name: body.resumeData.contact?.name, email: body.resumeData.contact?.email },
+        summary: body.resumeData.summary || '',
+        experience: (body.resumeData.experience || []).map((r) => ({
+          id: r.id,
+          title: r.title,
+          company: r.company,
+          startDate: r.startDate,
+          endDate: r.endDate,
+          bullets: (r.bullets || []).map((b) => ({ id: b.id, text: b.text })),
+        })),
+        skills: body.resumeData.skills || [],
+        education: (body.resumeData.education || []).map((e) => ({ id: e.id, degree: e.degree, school: e.school })),
+      }, null, 2);
+
+      const systemPrompt = `You are an intelligent resume coach assistant. You have full access to the user's resume below, including exact IDs for each role and bullet point. Use these IDs when proposing changes.
+
+RESUME DATA (with IDs):
+${resumeContext}
+
+Your capabilities:
+- Improve specific bullet points (use exact bulletId and roleId from the data above)
+- Tailor the resume to a job description
+- Improve the summary or skills section
+- Suggest missing achievements for any role
+- Answer questions about resume best practices
+
+When you want to apply a change to the resume, include a JSON action block at the END of your message in this exact format (after your conversational text):
+<action>
+{
+  "type": "update_bullet" | "update_summary" | "update_skills" | "update_role_bullets",
+  "roleId": "exact roleId from resume data (for bullet/role actions)",
+  "bulletId": "exact bulletId from resume data (for single bullet update)",
+  "newText": "string (for bullet/summary updates)",
+  "newSkills": ["string"] (for skills update),
+  "bullets": [{"id": "exact bulletId", "text": "string"}] (for role bulk update)
+}
+</action>
+
+Rules: Always ask for confirmation before applying. Be conversational and specific. Reference exact role names and bullet content. Only provide one action per message.`;
+
+      const content = await openAIWithFallback(
+        [
+          { role: 'system', content: systemPrompt },
+          ...body.messages,
+        ],
+        { temperature: 0.5 }
+      );
+
+      // Parse out any action block
+      const actionMatch = content.match(/<action>([\s\S]*?)<\/action>/);
+      let action = null;
+      let text = content.replace(/<action>[\s\S]*?<\/action>/g, '').trim();
+
+      if (actionMatch) {
+        try {
+          action = JSON.parse(actionMatch[1].trim());
+        } catch {
+          // ignore parse errors
+        }
+      }
+
+      res.json({ text, action });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      console.error('Chat error:', message);
       res.status(500).json({ error: message });
     }
   });
