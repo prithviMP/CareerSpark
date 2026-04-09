@@ -280,6 +280,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/personas/:id/retry", async (req, res) => {
+    try {
+      const persona = await storage.getPersona(req.params.id);
+      if (!persona) {
+        return res.status(404).json({ error: "Persona not found" });
+      }
+      if (persona.status === 'analyzing') {
+        return res.status(400).json({ error: "Persona is already being analyzed" });
+      }
+
+      // Reset to analyzing
+      await storage.updatePersona(persona.id, { status: 'analyzing', writingStyle: null });
+
+      // Re-run analysis in background
+      (async () => {
+        try {
+          const samplePosts = Array.isArray(persona.samplePosts) ? persona.samplePosts as string[] : [];
+          const styleAnalysis = await analyzePersonaStyle(samplePosts);
+          let writingStyle;
+          try {
+            writingStyle = JSON.parse(styleAnalysis);
+          } catch {
+            writingStyle = { description: styleAnalysis };
+          }
+          await storage.updatePersona(persona.id, { writingStyle, status: 'ready' });
+        } catch (error) {
+          console.error('Style analysis retry failed:', error);
+          await storage.updatePersona(persona.id, { status: 'failed' });
+        }
+      })();
+
+      res.json({ message: "Retry started", id: persona.id });
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   app.delete("/api/personas/:id", async (req, res) => {
     try {
       const deleted = await storage.deletePersona(req.params.id);

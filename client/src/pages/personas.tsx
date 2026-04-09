@@ -11,6 +11,8 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Persona } from "@shared/schema";
 
+const POLL_INTERVAL = 3000;
+
 function PersonaCardSkeleton() {
   return (
     <Card>
@@ -33,10 +35,58 @@ function PersonaCardSkeleton() {
 export default function Personas() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isWizardOpen, setIsWizardOpen] = useState(false);
+  const [retryingIds, setRetryingIds] = useState<Set<string>>(new Set());
   const { toast } = useToast();
 
   const { data: personas = [], isLoading } = useQuery<Persona[]>({
     queryKey: ["/api/personas"],
+    refetchInterval: (query) => {
+      const data = query.state.data as Persona[] | undefined;
+      const hasAnalyzing = data?.some((p) => p.status === "analyzing");
+      return hasAnalyzing ? POLL_INTERVAL : false;
+    },
+  });
+
+  const retryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      setRetryingIds((prev) => new Set(prev).add(id));
+      await apiRequest("POST", `/api/personas/${id}/retry`);
+    },
+    onSuccess: (_data, id) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/personas"] });
+      toast({ title: "Retry started", description: "Re-analyzing writing style…" });
+      // Keep showing spinner until status flips from analyzing
+      const poll = setInterval(async () => {
+        await queryClient.invalidateQueries({ queryKey: ["/api/personas"] });
+        const fresh = queryClient.getQueryData<Persona[]>(["/api/personas"]);
+        const p = fresh?.find((x) => x.id === id);
+        if (p && p.status !== "analyzing") {
+          clearInterval(poll);
+          setRetryingIds((prev) => {
+            const next = new Set(prev);
+            next.delete(id);
+            return next;
+          });
+          if (p.status === "ready") {
+            toast({ title: "Persona ready!", description: `${p.name} has been analyzed successfully.` });
+          } else {
+            toast({ title: "Analysis failed again", description: "Check your API key or try again later.", variant: "destructive" });
+          }
+        }
+      }, POLL_INTERVAL);
+    },
+    onError: (error: any, id) => {
+      setRetryingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      toast({
+        title: "Error",
+        description: error.message || "Failed to retry",
+        variant: "destructive",
+      });
+    },
   });
 
   const deleteMutation = useMutation({
@@ -151,6 +201,7 @@ export default function Personas() {
               }
               status={persona.status as "ready" | "analyzing" | "failed"}
               createdAt={persona.createdAt}
+              isRetrying={retryingIds.has(persona.id)}
               sampleText={
                 typeof persona.writingStyle === "object" &&
                 persona.writingStyle !== null
@@ -159,6 +210,7 @@ export default function Personas() {
               }
               onUse={handleUsePersona}
               onDelete={handleDeletePersona}
+              onRetry={(id) => retryMutation.mutate(id)}
             />
           ))}
         </div>

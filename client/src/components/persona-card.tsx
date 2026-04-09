@@ -2,7 +2,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Sparkles, Trash2, FileText, CalendarDays, Loader2 } from "lucide-react";
+import { Sparkles, Trash2, FileText, CalendarDays, Loader2, RefreshCw } from "lucide-react";
 
 interface PersonaCardProps {
   id: string;
@@ -13,8 +13,10 @@ interface PersonaCardProps {
   status: "ready" | "analyzing" | "pending" | "failed";
   sampleText?: string;
   createdAt?: string | Date;
+  isRetrying?: boolean;
   onUse?: (id: string) => void;
   onDelete?: (id: string) => void;
+  onRetry?: (id: string) => void;
 }
 
 const statusConfig = {
@@ -61,8 +63,10 @@ export function PersonaCard({
   status,
   sampleText,
   createdAt,
+  isRetrying,
   onUse,
   onDelete,
+  onRetry,
 }: PersonaCardProps) {
   const statusInfo = statusConfig[status];
   const initials = name
@@ -127,16 +131,38 @@ export function PersonaCard({
       </CardContent>
 
       <CardFooter className="flex gap-2 pt-3">
-        <Button
-          className="flex-1 gap-2"
-          onClick={() => onUse?.(id)}
-          disabled={status !== "ready"}
-          data-testid={`button-use-persona-${id}`}
-          size="sm"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          Use Persona
-        </Button>
+        {status === "failed" ? (
+          <Button
+            className="flex-1 gap-2"
+            variant="outline"
+            onClick={() => onRetry?.(id)}
+            disabled={isRetrying}
+            data-testid={`button-retry-persona-${id}`}
+            size="sm"
+          >
+            {isRetrying ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" />
+            )}
+            {isRetrying ? "Retrying…" : "Retry Analysis"}
+          </Button>
+        ) : (
+          <Button
+            className="flex-1 gap-2"
+            onClick={() => onUse?.(id)}
+            disabled={status !== "ready"}
+            data-testid={`button-use-persona-${id}`}
+            size="sm"
+          >
+            {status === "analyzing" ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" />
+            )}
+            {status === "analyzing" ? "Analyzing…" : "Use Persona"}
+          </Button>
+        )}
         <Button
           variant="ghost"
           size="icon"
