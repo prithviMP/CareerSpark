@@ -13,6 +13,26 @@ export const mastra = new Mastra({
   },
 });
 
+// Retry helper: retries on 429 rate-limit with exponential backoff
+async function withRateLimitRetry<T>(fn: () => Promise<T>, maxRetries = 4): Promise<T> {
+  let delay = 5000;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (err: any) {
+      const is429 = err?.statusCode === 429 || err?.message?.includes('429') || err?.message?.includes('rate-limited') || err?.message?.includes('rate limit');
+      if (is429 && attempt < maxRetries) {
+        console.log(`Rate limit hit, retrying in ${delay / 1000}s (attempt ${attempt + 1}/${maxRetries})...`);
+        await new Promise(r => setTimeout(r, delay));
+        delay = Math.min(delay * 2, 30000);
+      } else {
+        throw err;
+      }
+    }
+  }
+  throw new Error('Max retries exceeded');
+}
+
 // Helper function to analyze persona from posts
 export async function analyzePersonaStyle(posts: string[]) {
   const agent = await mastra.getAgent('personaAnalyzer');
@@ -37,7 +57,7 @@ Based on the posts above, create a JSON writing style profile with these exact f
 
 Respond ONLY with a valid JSON object. No additional text before or after the JSON.`;
 
-  const result = await agent.generate(prompt);
+  const result = await withRateLimitRetry(() => agent.generate(prompt));
   const text = result.text;
   console.log('Persona analysis result text:', text);
   
@@ -95,7 +115,7 @@ CRITICAL REQUIREMENTS:
 
 Generate the ${count} unique posts now, separating each with the === markers:`;
 
-  const result = await agent.generate(prompt);
+  const result = await withRateLimitRetry(() => agent.generate(prompt));
   
   // Parse the variations from the response
   const text = result.text;
@@ -191,7 +211,7 @@ CRITICAL REQUIREMENTS:
 
 Generate the complete post now:`;
 
-    const result = await agent.generate(prompt);
+    const result = await withRateLimitRetry(() => agent.generate(prompt));
     const content = result.text.trim();
     
     posts.push({
@@ -241,7 +261,7 @@ REQUIREMENTS:
 
 Respond with a JSON array of idea objects only. No additional text.`;
 
-  const result = await agent.generate(prompt);
+  const result = await withRateLimitRetry(() => agent.generate(prompt));
   const text = result.text;
   console.log('Ideas generation result:', text);
   

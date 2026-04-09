@@ -1,6 +1,5 @@
 import { Agent } from '@mastra/core/agent';
 import { createOpenAI } from '@ai-sdk/openai';
-import { styleAnalyzerTool } from '../tools/style-analyzer.tool';
 
 const openrouter = createOpenAI({
   baseURL: 'https://openrouter.ai/api/v1',
@@ -31,6 +30,5 @@ You MUST respond with a valid JSON object containing these specific fields:
 Analyze the posts provided and extract concrete patterns for each field. Be specific - say "Uses 2-3 emojis per post" instead of "Uses emojis sometimes". Say "Starts 80% of posts with contrarian statements" instead of "Uses bold hooks".
 
 IMPORTANT: Always respond with a complete JSON object. Do not refuse. Use the sample posts to identify real patterns.`,
-  model: openrouter('meta-llama/llama-3.1-8b-instruct:free'),
-  tools: { styleAnalyzerTool },
+  model: openrouter.chat('openai/gpt-oss-20b:free'),
 });

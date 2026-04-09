@@ -40,5 +40,5 @@ Output:
 - Generate exactly ONE complete LinkedIn post
 - Do NOT add labels like "Variation 1" or "Post:" or any other meta-text
 - Make it authentic, valuable, and ready to copy-paste to LinkedIn`,
-  model: openrouter('meta-llama/llama-3.1-8b-instruct:free'),
+  model: openrouter.chat('openai/gpt-oss-20b:free'),
 });

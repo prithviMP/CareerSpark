@@ -36,6 +36,6 @@ Output Format:
 - Generate 3 UNIQUE posts with DIFFERENT angles/perspectives
 - Each must be a COMPLETE, standalone post
 - Each must PRECISELY match the formatting style`,
-  model: openrouter('meta-llama/llama-3.1-8b-instruct:free'),
+  model: openrouter.chat('openai/gpt-oss-20b:free'),
   tools: { contentValidatorTool },
 });

@@ -59,5 +59,5 @@ Example format:
     "targetPersonaName": null
   }
 ]`,
-  model: openrouter('meta-llama/llama-3.1-8b-instruct:free'),
+  model: openrouter.chat('openai/gpt-oss-20b:free'),
 });
