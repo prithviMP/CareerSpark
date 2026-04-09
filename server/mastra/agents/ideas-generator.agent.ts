@@ -1,10 +1,10 @@
 import { Agent } from '@mastra/core/agent';
 import { createOpenAI } from '@ai-sdk/openai';
 
-// Configure OpenRouter using OpenAI provider
 const openrouter = createOpenAI({
   baseURL: 'https://openrouter.ai/api/v1',
   apiKey: process.env.OPENROUTER_API_KEY,
+  compatibility: 'compatible',
 });
 
 export const ideasGeneratorAgent = new Agent({
@@ -57,19 +57,7 @@ Example format:
     "category": "best_practice",
     "reasoning": "Vulnerability drives 2x engagement and authentic lessons are highly shareable",
     "targetPersonaName": null
-  },
-  {
-    "ideaText": "Your contrarian take on the latest AI regulation news making headlines this week",
-    "category": "trending",
-    "reasoning": "Timely content gets 4x more reach and thought leadership builds authority",
-    "targetPersonaName": null
-  },
-  {
-    "ideaText": "A deep technical breakdown of how you solved a complex architecture problem at scale",
-    "category": "persona_based",
-    "reasoning": "Technical depth resonates with engineering audiences and showcases expertise",
-    "targetPersonaName": "Tech Founder"
   }
 ]`,
-  model: openrouter('mistralai/mistral-small-3.1-24b-instruct:free'),
+  model: openrouter('meta-llama/llama-3.1-8b-instruct:free'),
 });

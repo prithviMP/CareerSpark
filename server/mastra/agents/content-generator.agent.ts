@@ -2,10 +2,10 @@ import { Agent } from '@mastra/core/agent';
 import { createOpenAI } from '@ai-sdk/openai';
 import { contentValidatorTool } from '../tools/content-validator.tool';
 
-// Configure OpenRouter using OpenAI provider
 const openrouter = createOpenAI({
   baseURL: 'https://openrouter.ai/api/v1',
   apiKey: process.env.OPENROUTER_API_KEY,
+  compatibility: 'compatible',
 });
 
 export const contentGeneratorAgent = new Agent({
@@ -36,6 +36,6 @@ Output Format:
 - Generate 3 UNIQUE posts with DIFFERENT angles/perspectives
 - Each must be a COMPLETE, standalone post
 - Each must PRECISELY match the formatting style`,
-  model: openrouter('mistralai/mistral-small-3.1-24b-instruct:free'),
+  model: openrouter('meta-llama/llama-3.1-8b-instruct:free'),
   tools: { contentValidatorTool },
 });

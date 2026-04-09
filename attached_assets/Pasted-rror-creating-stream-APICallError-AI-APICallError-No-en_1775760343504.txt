@@ -1,0 +1,80 @@
+rror creating stream APICallError [AI_APICallError]: No endpoints found for mistralai/mistral-small-3.1-24b-instruct:free.
+    at <anonymous> (/home/runner/workspace/node_modules/@ai-sdk/provider-utils/src/response-handler.ts:57:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async postToApi (/home/runner/workspace/node_modules/@ai-sdk/provider-utils/src/post-to-api.ts:118:28)
+    at async OpenAIResponsesLanguageModel.doStream (/home/runner/workspace/node_modules/@ai-sdk/openai/src/responses/openai-responses-language-model.ts:654:50)
+    at async createStream (/home/runner/workspace/node_modules/@mastra/core/src/agent/trip-wire.ts:18:1)
+    at async Object.start (/home/runner/workspace/node_modules/@mastra/core/src/loop/telemetry/index.ts:107:7) {
+  cause: undefined,
+  url: 'https://openrouter.ai/api/v1/responses',
+  requestBodyValues: {
+    model: 'mistralai/mistral-small-3.1-24b-instruct:free',
+    input: [ [Object], [Object] ],
+    temperature: 0,
+    top_p: undefined,
+    max_output_tokens: undefined,
+    max_tool_calls: undefined,
+    metadata: undefined,
+    parallel_tool_calls: undefined,
+    previous_response_id: undefined,
+    store: undefined,
+    user: undefined,
+    instructions: undefined,
+    service_tier: undefined,
+    include: undefined,
+    prompt_cache_key: undefined,
+    safety_identifier: undefined,
+    top_logprobs: undefined,
+    tools: [ [Object] ],
+    tool_choice: 'auto',
+    stream: true
+  },
+  statusCode: 404,
+  responseHeaders: {
+    'access-control-allow-origin': '*',
+    'access-control-expose-headers': 'X-Generation-Id,cf-ray',
+    'cf-ray': '9e9ba9063e4f7e8e-ATL',
+    connection: 'keep-alive',
+    'content-encoding': 'gzip',
+    'content-type': 'application/json',
+    date: 'Thu, 09 Apr 2026 18:43:56 GMT',
+    'permissions-policy': 'payment=(self "https://checkout.stripe.com" "https://connect-js.stripe.com" "https://js.stripe.com" "https://*.js.stripe.com" "https://hooks.stripe.com")',
+    'referrer-policy': 'no-referrer, strict-origin-when-cross-origin',
+    server: 'cloudflare',
+    'transfer-encoding': 'chunked',
+    'x-content-type-options': 'nosniff'
+  },
+  responseBody: '{"error":{"message":"No endpoints found for mistralai/mistral-small-3.1-24b-instruct:free.","code":404},"user_id":"user_30XGoF1zy4iffmh7x7Co7EoUqtr"}',
+  isRetryable: false,
+  data: {
+    error: {
+      message: 'No endpoints found for mistralai/mistral-small-3.1-24b-instruct:free.',
+      code: 404
+    }
+  },
+  [Symbol(vercel.ai.error)]: true,
+  [Symbol(vercel.ai.error.AI_APICallError)]: true
+}
+Error in agent stream {
+  error: AI_APICallError: No endpoints found for mistralai/mistral-small-3.1-24b-instruct:free.
+      at <anonymous> (/home/runner/workspace/node_modules/@ai-sdk/provider-utils/src/response-handler.ts:57:16)
+      at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+      at async postToApi (/home/runner/workspace/node_modules/@ai-sdk/provider-utils/src/post-to-api.ts:118:28)
+      at async OpenAIResponsesLanguageModel.doStream (/home/runner/workspace/node_modules/@ai-sdk/openai/src/responses/openai-responses-language-model.ts:654:50)
+      at async createStream (/home/runner/workspace/node_modules/@mastra/core/src/agent/trip-wire.ts:18:1)
+      at async Object.start (/home/runner/workspace/node_modules/@mastra/core/src/loop/telemetry/index.ts:107:7),
+  runId: '18c34988-699d-42fb-a04a-9e17e0e677b7'
+}
+Style analysis failed: AI_APICallError: No endpoints found for mistralai/mistral-small-3.1-24b-instruct:free.
+    at <anonymous> (/home/runner/workspace/node_modules/@ai-sdk/provider-utils/src/response-handler.ts:57:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async postToApi (/home/runner/workspace/node_modules/@ai-sdk/provider-utils/src/post-to-api.ts:118:28)
+    at async OpenAIResponsesLanguageModel.doStream (/home/runner/workspace/node_modules/@ai-sdk/openai/src/responses/openai-responses-language-model.ts:654:50)
+    at async createStream (/home/runner/workspace/node_modules/@mastra/core/src/agent/trip-wire.ts:18:1)
+    at async Object.start (/home/runner/workspace/node_modules/@mastra/core/src/loop/telemetry/index.ts:107:7)
+6:43:56 PM [express] GET /api/personas 200 in 19ms :: [{"id":"b99efa82-de90-4db3-938d-d0a59fb2fc2f",…
+6:43:57 PM [express] GET /api/personas 200 in 3ms :: [{"id":"b99efa82-de90-4db3-938d-d0a59fb2fc2f","…
+6:44:30 PM [express] GET /api/posts 304 in 22ms :: []
+6:44:30 PM [express] GET /api/analytics 304 in 25ms :: {"totals":{"views":0,"likes":0,"comments":0,"…
+6:44:30 PM [express] GET /api/personas 304 in 26ms :: [{"id":"b99efa82-de90-4db3-938d-d0a59fb2fc2f",…
+6:44:30 PM [express] GET /api/user/profile 304 in 28ms :: {"name":"Your Name","headline":"Profession…

@@ -11,7 +11,7 @@ import { Document, Packer, Paragraph, TextRun, BorderStyle } from "docx";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
-const FREE_MODEL = 'mistralai/mistral-small-3.1-24b-instruct:free';
+const FREE_MODEL = 'meta-llama/llama-3.1-8b-instruct:free';
 
 function getOpenAI() {
   return new OpenAI({

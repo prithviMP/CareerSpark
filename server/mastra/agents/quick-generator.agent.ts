@@ -1,10 +1,10 @@
 import { Agent } from '@mastra/core/agent';
 import { createOpenAI } from '@ai-sdk/openai';
 
-// Configure OpenRouter using OpenAI provider
 const openrouter = createOpenAI({
   baseURL: 'https://openrouter.ai/api/v1',
   apiKey: process.env.OPENROUTER_API_KEY,
+  compatibility: 'compatible',
 });
 
 export const quickGeneratorAgent = new Agent({
@@ -40,5 +40,5 @@ Output:
 - Generate exactly ONE complete LinkedIn post
 - Do NOT add labels like "Variation 1" or "Post:" or any other meta-text
 - Make it authentic, valuable, and ready to copy-paste to LinkedIn`,
-  model: openrouter('mistralai/mistral-small-3.1-24b-instruct:free'),
+  model: openrouter('meta-llama/llama-3.1-8b-instruct:free'),
 });
