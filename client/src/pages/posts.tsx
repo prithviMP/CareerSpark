@@ -260,6 +260,8 @@ export default function Posts() {
                 icon={Calendar}
                 title="No scheduled posts"
                 description="Schedule a draft post to publish it at the best time for engagement"
+                ctaLabel="Create a Post"
+                onCta={() => setLocation("/generate")}
               />
             ) : (
               filterPosts(scheduled).map((post) => (
@@ -289,6 +291,8 @@ export default function Posts() {
                 icon={CheckCircle2}
                 title="No published posts"
                 description="Publish a draft to start growing your LinkedIn presence"
+                ctaLabel="Generate Content"
+                onCta={() => setLocation("/generate")}
               />
             ) : (
               filterPosts(published).map((post) => (

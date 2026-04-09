@@ -32,7 +32,8 @@ const pageTitles: Record<string, string> = {
 
 function AppHeader() {
   const [location, setLocation] = useLocation();
-  const title = pageTitles[location] || "LinkedIn Growth AI";
+  const pathname = location.split("?")[0];
+  const title = pageTitles[pathname] || "LinkedIn Growth AI";
 
   return (
     <header className="flex items-center justify-between gap-4 border-b border-border px-4 py-3 bg-background">

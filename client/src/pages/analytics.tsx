@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TrendingUp, Eye, ThumbsUp, MessageCircle, Share2, BarChart3 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { TrendingUp, Eye, ThumbsUp, MessageCircle, Share2, BarChart3, ArrowRight } from "lucide-react";
+import { useLocation } from "wouter";
 import {
   LineChart,
   Line,
@@ -61,6 +63,7 @@ function StatsSkeleton() {
 }
 
 export default function Analytics() {
+  const [, setLocation] = useLocation();
   const { data: analyticsData, isLoading } = useQuery<AnalyticsData>({
     queryKey: ["/api/analytics"],
   });
@@ -112,9 +115,13 @@ export default function Analytics() {
             <BarChart3 className="h-8 w-8 text-muted-foreground/60" />
           </div>
           <h3 className="text-base font-semibold mb-2">No analytics yet</h3>
-          <p className="text-sm text-muted-foreground max-w-xs mx-auto">
+          <p className="text-sm text-muted-foreground max-w-xs mx-auto mb-6">
             Publish LinkedIn posts to start tracking your engagement and reach
           </p>
+          <Button onClick={() => setLocation("/generate")} data-testid="button-analytics-cta" className="gap-2">
+            Create Your First Post
+            <ArrowRight className="h-4 w-4" />
+          </Button>
         </div>
       ) : (
         <>

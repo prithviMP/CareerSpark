@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { TrendingUp, Users, Calendar, BarChart3, Sparkles, ArrowRight, ArrowUp, ArrowDown } from "lucide-react";
+import { TrendingUp, Users, Calendar, BarChart3, Sparkles, ArrowRight } from "lucide-react";
 import { StatCard } from "@/components/stat-card";
 import { PostCard } from "@/components/post-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -94,6 +94,34 @@ export default function Dashboard() {
   const totalEngagement = analytics?.totals
     ? analytics.totals.likes + analytics.totals.comments + analytics.totals.shares
     : 0;
+
+  // Compute trend values vs prior 30-day period
+  const now = Date.now();
+  const thirtyDays = 30 * 24 * 60 * 60 * 1000;
+  const publishedThisMonth = publishedPosts.filter(
+    (p) => p.publishedAt && now - new Date(p.publishedAt).getTime() < thirtyDays
+  ).length;
+  const publishedLastMonth = publishedPosts.filter((p) => {
+    if (!p.publishedAt) return false;
+    const age = now - new Date(p.publishedAt).getTime();
+    return age >= thirtyDays && age < 2 * thirtyDays;
+  }).length;
+  const postsTrend =
+    publishedLastMonth > 0
+      ? Math.round(((publishedThisMonth - publishedLastMonth) / publishedLastMonth) * 100)
+      : publishedThisMonth > 0
+      ? 100
+      : 0;
+
+  // Engagement trend: last 7 posts vs the 7 before
+  const recentAnalytics = analytics?.analytics ?? [];
+  const halfIdx = Math.floor(recentAnalytics.length / 2);
+  const recentHalf = recentAnalytics.slice(0, halfIdx);
+  const priorHalf = recentAnalytics.slice(halfIdx);
+  const recentEng = recentHalf.reduce((s, a) => s + a.likes + a.comments + a.shares, 0);
+  const priorEng = priorHalf.reduce((s, a) => s + a.likes + a.comments + a.shares, 0);
+  const engagementTrend =
+    priorEng > 0 ? Math.round(((recentEng - priorEng) / priorEng) * 100) : recentEng > 0 ? 100 : 0;
 
   const isFirstTimeUser = !isLoading && posts.length === 0 && personas.length === 0;
 
@@ -193,8 +221,9 @@ export default function Dashboard() {
             <StatCard
               title="Published Posts"
               value={publishedPosts.length.toString()}
-              description="Total published"
+              description="vs last 30 days"
               icon={TrendingUp}
+              trend={postsTrend !== 0 ? { value: Math.abs(postsTrend), isPositive: postsTrend >= 0 } : undefined}
             />
             <StatCard
               title="Active Personas"
@@ -211,8 +240,9 @@ export default function Dashboard() {
             <StatCard
               title="Engagement"
               value={formatEngagement(totalEngagement)}
-              description="Total interactions"
+              description="recent vs prior posts"
               icon={BarChart3}
+              trend={engagementTrend !== 0 ? { value: Math.abs(engagementTrend), isPositive: engagementTrend >= 0 } : undefined}
             />
           </>
         )}
