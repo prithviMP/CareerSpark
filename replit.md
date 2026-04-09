@@ -22,8 +22,10 @@ Preferred communication style: Simple, everyday language.
 - **shadcn/ui** components built on Radix UI primitives for accessible, unstyled components
 - **Tailwind CSS** for utility-first styling with custom design tokens
 - **CSS Variables** for theming (light/dark mode support)
-- Design inspired by Linear, Notion, and Buffer for clean, content-focused layouts
-- Custom color palette with LinkedIn-inspired primary blue (215 95% 50%)
+- Design inspired by Linear and Notion — white sidebar, LinkedIn blue (#0077b5 / 215 95% 50%) accent
+- Polished B2B SaaS visual identity: white cards, subtle borders, skeleton loaders, icon-enhanced empty states
+- Page header shows current page title + global "Quick Create" button
+- Sidebar footer shows user avatar and account info
 
 **State Management Strategy**
 - Server state: TanStack Query with optimistic updates

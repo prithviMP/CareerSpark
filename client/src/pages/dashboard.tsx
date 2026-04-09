@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { TrendingUp, Users, Calendar, BarChart3 } from "lucide-react";
+import { TrendingUp, Users, Calendar, BarChart3, Sparkles, ArrowRight, ArrowUp, ArrowDown } from "lucide-react";
 import { StatCard } from "@/components/stat-card";
 import { PostCard } from "@/components/post-card";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { OnboardingTour } from "@/components/onboarding-tour";
 import { useLocation } from "wouter";
 import type { Post, Persona } from "@/../../shared/schema";
@@ -29,99 +30,165 @@ interface AnalyticsData {
   }>;
 }
 
+function StatCardSkeleton() {
+  return (
+    <Card>
+      <div className="p-6 space-y-3">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-4 w-4 rounded" />
+        </div>
+        <Skeleton className="h-8 w-16" />
+        <Skeleton className="h-3 w-32" />
+      </div>
+    </Card>
+  );
+}
+
 export default function Dashboard() {
   const [, setLocation] = useLocation();
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   const { data: posts = [], isLoading: postsLoading } = useQuery<Post[]>({
-    queryKey: ['/api/posts'],
+    queryKey: ["/api/posts"],
   });
 
   const { data: personas = [], isLoading: personasLoading } = useQuery<Persona[]>({
-    queryKey: ['/api/personas'],
+    queryKey: ["/api/personas"],
   });
 
   const { data: analytics, isLoading: analyticsLoading } = useQuery<AnalyticsData>({
-    queryKey: ['/api/analytics'],
+    queryKey: ["/api/analytics"],
   });
 
   useEffect(() => {
-    // Show onboarding for first-time users
-    const hasSeenOnboarding = localStorage.getItem('hasSeenOnboarding');
+    const hasSeenOnboarding = localStorage.getItem("hasSeenOnboarding");
     if (!hasSeenOnboarding) {
       setShowOnboarding(true);
     }
   }, []);
 
   const handleOnboardingComplete = () => {
-    localStorage.setItem('hasSeenOnboarding', 'true');
+    localStorage.setItem("hasSeenOnboarding", "true");
   };
 
   const isLoading = postsLoading || personasLoading || analyticsLoading;
 
-  // Calculate stats from real data
-  const publishedPosts = posts.filter(p => p.status === 'published');
-  const scheduledPosts = posts.filter(p => p.status === 'scheduled');
-  const readyPersonas = personas.filter(p => p.status === 'ready');
-  
-  // Get upcoming scheduled posts (sorted by scheduled time)
+  const publishedPosts = posts.filter((p) => p.status === "published");
+  const scheduledPosts = posts.filter((p) => p.status === "scheduled");
+  const readyPersonas = personas.filter((p) => p.status === "ready");
+
   const upcomingPosts = scheduledPosts
-    .filter(p => p.scheduledFor)
-    .sort((a, b) => new Date(a.scheduledFor!).getTime() - new Date(b.scheduledFor!).getTime())
+    .filter((p) => p.scheduledFor)
+    .sort(
+      (a, b) =>
+        new Date(a.scheduledFor!).getTime() - new Date(b.scheduledFor!).getTime()
+    )
     .slice(0, 3);
 
-  // Format engagement number
   const formatEngagement = (num: number) => {
     if (num >= 1000) return `${(num / 1000).toFixed(1)}K`;
     return num.toString();
   };
 
-  const totalEngagement = analytics?.totals 
+  const totalEngagement = analytics?.totals
     ? analytics.totals.likes + analytics.totals.comments + analytics.totals.shares
     : 0;
 
+  const isFirstTimeUser = !isLoading && posts.length === 0 && personas.length === 0;
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold" data-testid="text-dashboard-title">Dashboard</h1>
-        <p className="text-muted-foreground">Welcome back! Here's your content overview</p>
+      <div data-testid="text-dashboard-title">
+        <h1 className="text-2xl font-bold">
+          {isFirstTimeUser ? "Welcome to LinkedIn Growth AI" : "Dashboard"}
+        </h1>
+        <p className="text-muted-foreground text-sm mt-1">
+          {isFirstTimeUser
+            ? "Let's set up your first AI persona to start creating content"
+            : "Here's your content overview"}
+        </p>
       </div>
 
+      {/* Hero CTA for first-time users */}
+      {isFirstTimeUser && (
+        <Card className="border-primary/20 bg-primary/5">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div className="flex items-start gap-4">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 shrink-0">
+                  <Sparkles className="h-6 w-6 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-base">
+                    Create your first Persona
+                  </h3>
+                  <p className="text-sm text-muted-foreground mt-0.5">
+                    Train an AI on a creator's writing style. Then generate unlimited posts in their voice.
+                  </p>
+                </div>
+              </div>
+              <Button
+                onClick={() => setLocation("/personas")}
+                data-testid="button-hero-create-persona"
+                className="gap-2 shrink-0"
+              >
+                Get Started
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Stat cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Total Posts"
-          value={isLoading ? "..." : publishedPosts.length.toString()}
-          description="Published in total"
-          icon={TrendingUp}
-        />
-        <StatCard
-          title="Personas"
-          value={isLoading ? "..." : readyPersonas.length.toString()}
-          description="Ready to use"
-          icon={Users}
-        />
-        <StatCard
-          title="Scheduled"
-          value={isLoading ? "..." : scheduledPosts.length.toString()}
-          description="Posts in queue"
-          icon={Calendar}
-        />
-        <StatCard
-          title="Engagement"
-          value={isLoading ? "..." : formatEngagement(totalEngagement)}
-          description="Total interactions"
-          icon={BarChart3}
-        />
+        {isLoading ? (
+          <>
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+            <StatCardSkeleton />
+          </>
+        ) : (
+          <>
+            <StatCard
+              title="Published Posts"
+              value={publishedPosts.length.toString()}
+              description="Total published"
+              icon={TrendingUp}
+            />
+            <StatCard
+              title="Active Personas"
+              value={readyPersonas.length.toString()}
+              description="Ready to use"
+              icon={Users}
+            />
+            <StatCard
+              title="Scheduled"
+              value={scheduledPosts.length.toString()}
+              description="Posts in queue"
+              icon={Calendar}
+            />
+            <StatCard
+              title="Engagement"
+              value={formatEngagement(totalEngagement)}
+              description="Total interactions"
+              icon={BarChart3}
+            />
+          </>
+        )}
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        {/* Upcoming posts */}
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-            <CardTitle>Upcoming Posts</CardTitle>
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={() => setLocation('/posts')}
+          <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-3">
+            <CardTitle className="text-base">Upcoming Posts</CardTitle>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setLocation("/posts")}
               data-testid="button-view-all"
             >
               View All
@@ -129,23 +196,46 @@ export default function Dashboard() {
           </CardHeader>
           <CardContent className="space-y-4">
             {isLoading ? (
-              <p className="text-sm text-muted-foreground">Loading posts...</p>
+              <div className="space-y-3">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="space-y-2">
+                    <Skeleton className="h-4 w-full" />
+                    <Skeleton className="h-3 w-3/4" />
+                  </div>
+                ))}
+              </div>
             ) : upcomingPosts.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No upcoming scheduled posts</p>
+              <div className="text-center py-8">
+                <Calendar className="h-8 w-8 mx-auto mb-3 text-muted-foreground/40" />
+                <p className="text-sm text-muted-foreground">No scheduled posts yet</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-3"
+                  onClick={() => setLocation("/generate")}
+                  data-testid="button-generate-first-post"
+                >
+                  Generate a post
+                </Button>
+              </div>
             ) : (
               upcomingPosts.map((post) => {
-                const persona = personas.find(p => p.id === post.personaId);
+                const persona = personas.find((p) => p.id === post.personaId);
                 return (
                   <PostCard
                     key={post.id}
                     id={post.id}
                     content={post.content}
-                    status={post.status as 'draft' | 'published' | 'scheduled' | 'failed'}
-                    personaName={persona?.name || 'Unknown'}
-                    scheduledFor={post.scheduledFor ? new Date(post.scheduledFor).toLocaleString() : undefined}
+                    status={post.status as "draft" | "published" | "scheduled" | "failed"}
+                    personaName={persona?.name || "Unknown"}
+                    scheduledFor={
+                      post.scheduledFor
+                        ? new Date(post.scheduledFor).toLocaleString()
+                        : undefined
+                    }
                     onEdit={(id) => setLocation(`/posts?edit=${id}`)}
-                    onDelete={(id) => console.log('Delete', id)}
-                    onPublish={(id) => console.log('Publish', id)}
+                    onDelete={(id) => console.log("Delete", id)}
+                    onPublish={(id) => console.log("Publish", id)}
                   />
                 );
               })
@@ -153,38 +243,56 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
+        {/* Quick Actions */}
         <Card>
-          <CardHeader>
-            <CardTitle>Quick Actions</CardTitle>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Quick Actions</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <Button 
-              className="w-full justify-start" 
-              variant="outline" 
-              onClick={() => setLocation('/personas')}
+          <CardContent className="space-y-2">
+            <button
+              className="w-full flex items-center gap-3 rounded-lg border border-border px-4 py-3 hover:bg-accent transition-colors text-left"
+              onClick={() => setLocation("/personas")}
               data-testid="button-create-persona"
             >
-              <Users className="h-4 w-4 mr-2" />
-              Create New Persona
-            </Button>
-            <Button 
-              className="w-full justify-start" 
-              variant="outline"
-              onClick={() => setLocation('/generate')}
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-500/10 shrink-0">
+                <Users className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              </div>
+              <div>
+                <p className="text-sm font-medium">Create New Persona</p>
+                <p className="text-xs text-muted-foreground">Train AI on a writing style</p>
+              </div>
+              <ArrowRight className="h-4 w-4 text-muted-foreground ml-auto" />
+            </button>
+
+            <button
+              className="w-full flex items-center gap-3 rounded-lg border border-border px-4 py-3 hover:bg-accent transition-colors text-left"
+              onClick={() => setLocation("/generate")}
               data-testid="button-generate-content"
             >
-              <TrendingUp className="h-4 w-4 mr-2" />
-              Generate Content
-            </Button>
-            <Button 
-              className="w-full justify-start" 
-              variant="outline"
-              onClick={() => setLocation('/analytics')}
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-purple-500/10 shrink-0">
+                <Sparkles className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+              </div>
+              <div>
+                <p className="text-sm font-medium">Generate Content</p>
+                <p className="text-xs text-muted-foreground">Create LinkedIn posts with AI</p>
+              </div>
+              <ArrowRight className="h-4 w-4 text-muted-foreground ml-auto" />
+            </button>
+
+            <button
+              className="w-full flex items-center gap-3 rounded-lg border border-border px-4 py-3 hover:bg-accent transition-colors text-left"
+              onClick={() => setLocation("/analytics")}
               data-testid="button-view-analytics"
             >
-              <BarChart3 className="h-4 w-4 mr-2" />
-              View Analytics
-            </Button>
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-green-500/10 shrink-0">
+                <BarChart3 className="h-4 w-4 text-green-600 dark:text-green-400" />
+              </div>
+              <div>
+                <p className="text-sm font-medium">View Analytics</p>
+                <p className="text-xs text-muted-foreground">Track your performance</p>
+              </div>
+              <ArrowRight className="h-4 w-4 text-muted-foreground ml-auto" />
+            </button>
           </CardContent>
         </Card>
       </div>

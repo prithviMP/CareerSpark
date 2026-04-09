@@ -1,8 +1,11 @@
 import { Home, Users, Sparkles, Zap, Calendar, BarChart3, Settings } from "lucide-react";
 import { Link, useLocation } from "wouter";
+import { useQuery } from "@tanstack/react-query";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -11,6 +14,13 @@ import {
   SidebarMenuItem,
   SidebarHeader,
 } from "@/components/ui/sidebar";
+
+interface UserProfile {
+  name: string;
+  headline: string;
+  picture: string | null;
+  email: string | null;
+}
 
 const menuItems = [
   { title: "Dashboard", url: "/", icon: Home },
@@ -23,6 +33,19 @@ const menuItems = [
 
 export function AppSidebar() {
   const [location] = useLocation();
+
+  const { data: profile } = useQuery<UserProfile>({
+    queryKey: ["/api/user/profile"],
+  });
+
+  const getInitials = (name: string) => {
+    return name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2);
+  };
 
   return (
     <Sidebar>
@@ -37,6 +60,7 @@ export function AppSidebar() {
           </div>
         </div>
       </SidebarHeader>
+
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Main Menu</SidebarGroupLabel>
@@ -47,7 +71,7 @@ export function AppSidebar() {
                   <SidebarMenuButton
                     asChild
                     isActive={location === item.url}
-                    data-testid={`link-${item.title.toLowerCase()}`}
+                    data-testid={`link-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
                   >
                     <Link href={item.url}>
                       <item.icon className="h-4 w-4" />
@@ -59,11 +83,16 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-        <SidebarGroup className="mt-auto">
+
+        <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton asChild data-testid="link-settings">
+                <SidebarMenuButton
+                  asChild
+                  isActive={location === "/settings"}
+                  data-testid="link-settings"
+                >
                   <Link href="/settings">
                     <Settings className="h-4 w-4" />
                     <span>Settings</span>
@@ -74,6 +103,29 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+
+      <SidebarFooter className="border-t border-sidebar-border p-4">
+        <Link href="/settings" data-testid="link-user-profile">
+          <div className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-sidebar-accent transition-colors cursor-pointer">
+            <Avatar className="h-8 w-8">
+              {profile?.picture && (
+                <AvatarImage src={profile.picture} alt={profile.name} />
+              )}
+              <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                {profile?.name ? getInitials(profile.name) : "YN"}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate">
+                {profile?.name || "Your Name"}
+              </p>
+              <p className="text-xs text-muted-foreground truncate">
+                {profile?.email || "Account"}
+              </p>
+            </div>
+          </div>
+        </Link>
+      </SidebarFooter>
     </Sidebar>
   );
 }

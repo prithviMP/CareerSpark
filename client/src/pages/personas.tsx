@@ -4,22 +4,41 @@ import { PersonaCard } from "@/components/persona-card";
 import { PersonaCreationWizard } from "@/components/persona-creation-wizard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Plus, Search } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardContent } from "@/components/ui/card";
+import { Plus, Search, Users } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { Persona } from "@shared/schema";
+
+function PersonaCardSkeleton() {
+  return (
+    <Card>
+      <div className="p-6 space-y-4">
+        <div className="flex items-center gap-3">
+          <Skeleton className="h-11 w-11 rounded-full" />
+          <div className="space-y-2 flex-1">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="h-3 w-24" />
+          </div>
+          <Skeleton className="h-5 w-16 rounded-full" />
+        </div>
+        <Skeleton className="h-16 w-full rounded-md" />
+        <Skeleton className="h-8 w-full rounded-md" />
+      </div>
+    </Card>
+  );
+}
 
 export default function Personas() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isWizardOpen, setIsWizardOpen] = useState(false);
   const { toast } = useToast();
 
-  // Fetch personas
   const { data: personas = [], isLoading } = useQuery<Persona[]>({
     queryKey: ["/api/personas"],
   });
 
-  // Delete persona mutation
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
       await apiRequest("DELETE", `/api/personas/${id}`);
@@ -40,13 +59,11 @@ export default function Personas() {
     },
   });
 
-  // Filter personas based on search
-  const filteredPersonas = personas.filter(persona =>
+  const filteredPersonas = personas.filter((persona) =>
     persona.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
   const handleUsePersona = (id: string) => {
-    // Navigate to generate page with persona pre-selected
     window.location.href = `/generate?persona=${id}`;
   };
 
@@ -60,49 +77,63 @@ export default function Personas() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-3xl font-bold" data-testid="text-personas-title">Persona Library</h1>
-          <p className="text-muted-foreground">Manage your AI writing personas</p>
+          <h1 className="text-2xl font-bold" data-testid="text-personas-title">
+            Persona Library
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            AI writing personas trained on real LinkedIn creators
+          </p>
         </div>
-        
-        <Button onClick={() => setIsWizardOpen(true)} data-testid="button-create-persona">
-          <Plus className="h-4 w-4 mr-2" />
+
+        <Button
+          onClick={() => setIsWizardOpen(true)}
+          data-testid="button-create-persona"
+          className="gap-2"
+        >
+          <Plus className="h-4 w-4" />
           Create Persona
         </Button>
       </div>
 
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          placeholder="Search personas..."
-          className="pl-9"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          data-testid="input-search-personas"
-        />
-      </div>
+      {!isLoading && personas.length > 0 && (
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="Search personas..."
+            className="pl-9"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            data-testid="input-search-personas"
+          />
+        </div>
+      )}
 
       {isLoading ? (
-        <div className="text-center py-16">
-          <p className="text-muted-foreground">Loading personas...</p>
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <PersonaCardSkeleton />
+          <PersonaCardSkeleton />
+          <PersonaCardSkeleton />
         </div>
       ) : filteredPersonas.length === 0 ? (
-        <div className="text-center py-16">
-          <img 
-            src="/attached_assets/stock_images/minimalist_line_art__6c6f94c4.jpg" 
-            alt="Get started" 
-            className="h-48 w-48 mx-auto mb-6 object-contain opacity-70"
-          />
-          <h3 className="text-lg font-semibold mb-2">
-            {searchQuery ? 'No personas found' : 'No personas yet'}
+        <div className="text-center py-20">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-muted mx-auto mb-4">
+            <Users className="h-8 w-8 text-muted-foreground/60" />
+          </div>
+          <h3 className="text-base font-semibold mb-2">
+            {searchQuery ? "No personas found" : "No personas yet"}
           </h3>
-          <p className="text-muted-foreground mb-6">
-            {searchQuery 
-              ? 'Try adjusting your search terms' 
-              : 'Create your first AI persona to start generating content'}
+          <p className="text-sm text-muted-foreground mb-6 max-w-xs mx-auto">
+            {searchQuery
+              ? "Try adjusting your search terms"
+              : "Create your first AI persona to start generating authentic LinkedIn content"}
           </p>
           {!searchQuery && (
-            <Button onClick={() => setIsWizardOpen(true)} data-testid="button-get-started">
-              <Plus className="h-4 w-4 mr-2" />
+            <Button
+              onClick={() => setIsWizardOpen(true)}
+              data-testid="button-get-started"
+              className="gap-2"
+            >
+              <Plus className="h-4 w-4" />
               Create Your First Persona
             </Button>
           )}
@@ -114,13 +145,17 @@ export default function Personas() {
               key={persona.id}
               id={persona.id}
               name={persona.name}
-              description={persona.linkedinProfileUrl || 'Manual persona'}
-              postsAnalyzed={Array.isArray(persona.samplePosts) ? persona.samplePosts.length : 0}
-              status={persona.status as 'ready' | 'analyzing' | 'failed'}
+              description={persona.linkedinProfileUrl || "Manual persona"}
+              postsAnalyzed={
+                Array.isArray(persona.samplePosts) ? persona.samplePosts.length : 0
+              }
+              status={persona.status as "ready" | "analyzing" | "failed"}
+              createdAt={persona.createdAt}
               sampleText={
-                typeof persona.writingStyle === 'object' && persona.writingStyle !== null
-                  ? JSON.stringify(persona.writingStyle).substring(0, 150) + '...'
-                  : 'AI writing style analysis'
+                typeof persona.writingStyle === "object" &&
+                persona.writingStyle !== null
+                  ? JSON.stringify(persona.writingStyle).substring(0, 150) + "..."
+                  : undefined
               }
               onUse={handleUsePersona}
               onDelete={handleDeletePersona}
