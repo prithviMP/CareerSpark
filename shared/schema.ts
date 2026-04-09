@@ -114,10 +114,11 @@ export const insertPostSchema = createInsertSchema(posts).omit({
 export type InsertPost = z.infer<typeof insertPostSchema>;
 export type Post = typeof posts.$inferSelect;
 
-// Resumes table - User base resumes
+// Resumes table - User saved resumes (multiple per user)
 export const resumes = pgTable("resumes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(),
+  name: varchar("name").notNull().default('Untitled Resume'),
   parsedData: jsonb("parsed_data").notNull(), // ParsedResume JSON
   selectedTemplate: text("selected_template").notNull().default('classic'), // 'classic' | 'modern' | 'minimal'
   originalText: text("original_text"), // raw text from upload/paste

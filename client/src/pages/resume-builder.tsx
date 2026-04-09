@@ -36,7 +36,19 @@ import {
   X,
   Send,
   Zap,
+  Save,
+  FolderOpen,
+  BookmarkPlus,
+  Clock,
 } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 import type { ParsedResume, ResumeRole, ResumeBullet, ResumeEducation } from "@shared/schema";
 import { RESUME_TEMPLATES } from "@shared/resume-templates";
 
@@ -1094,10 +1106,11 @@ function FloatingChat({
 }
 
 
-function EditorStep({ resumeData, setResumeData, templateId }: {
+function EditorStep({ resumeData, setResumeData, templateId, onSaveNamed }: {
   resumeData: ParsedResume;
   setResumeData: (d: ParsedResume) => void;
   templateId: string;
+  onSaveNamed: (name: string) => Promise<void>;
 }) {
   const [openSections, setOpenSections] = useState({
     contact: true,
@@ -1118,6 +1131,9 @@ function EditorStep({ resumeData, setResumeData, templateId }: {
   const [roleAIPendingId, setRoleAIPendingId] = useState<string | null>(null);
   const [roleJDInputId, setRoleJDInputId] = useState<string | null>(null);
   const [roleJDText, setRoleJDText] = useState("");
+  const [saveDialogOpen, setSaveDialogOpen] = useState(false);
+  const [saveName, setSaveName] = useState("");
+  const [saveNamePending, setSaveNamePending] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
@@ -1740,6 +1756,17 @@ function EditorStep({ resumeData, setResumeData, templateId }: {
             >
               <Download className="h-3 w-3 mr-1" /> DOCX
             </Button>
+            <Button
+              size="sm"
+              variant="default"
+              data-testid="button-save-named"
+              onClick={() => {
+                setSaveName(resumeData.contact?.name ? `${resumeData.contact.name}'s Resume` : 'My Resume');
+                setSaveDialogOpen(true);
+              }}
+            >
+              <BookmarkPlus className="h-3 w-3 mr-1" /> Save
+            </Button>
           </div>
         </div>
         <div className="flex-1 overflow-y-auto rounded-lg border bg-gray-100 p-3">
@@ -1751,6 +1778,54 @@ function EditorStep({ resumeData, setResumeData, templateId }: {
 
       {/* Floating AI Chat Assistant */}
       <FloatingChat resumeData={resumeData} onApplyAction={handleChatAction} />
+
+      {/* Save Resume Dialog */}
+      <Dialog open={saveDialogOpen} onOpenChange={setSaveDialogOpen}>
+        <DialogContent className="sm:max-w-md" data-testid="dialog-save-resume">
+          <DialogHeader>
+            <DialogTitle>Save Resume</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="resume-name">Resume name</Label>
+              <Input
+                id="resume-name"
+                data-testid="input-resume-name"
+                value={saveName}
+                onChange={(e) => setSaveName(e.target.value)}
+                placeholder="e.g. Software Engineer Resume"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && saveName.trim()) {
+                    e.preventDefault();
+                    (async () => {
+                      setSaveNamePending(true);
+                      await onSaveNamed(saveName.trim());
+                      setSaveNamePending(false);
+                      setSaveDialogOpen(false);
+                    })();
+                  }
+                }}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSaveDialogOpen(false)}>Cancel</Button>
+            <Button
+              data-testid="button-confirm-save"
+              disabled={!saveName.trim() || saveNamePending}
+              onClick={async () => {
+                setSaveNamePending(true);
+                await onSaveNamed(saveName.trim());
+                setSaveNamePending(false);
+                setSaveDialogOpen(false);
+              }}
+            >
+              {saveNamePending ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Save className="h-4 w-4 mr-1" />}
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -1763,9 +1838,40 @@ export default function ResumeBuilder() {
   const [originalText, setOriginalText] = useState<string | undefined>();
   const queryClient = useQueryClient();
 
+  const { toast } = useToast();
+
   const { data: existingResume, isLoading } = useQuery<Record<string, unknown>>({
     queryKey: ["/api/resume"],
     retry: false,
+  });
+
+  const { data: savedResumes = [], isLoading: savedLoading } = useQuery<Array<{
+    id: string; name: string; selectedTemplate: string; updatedAt: string; parsedData: ParsedResume;
+  }>>({
+    queryKey: ["/api/resumes"],
+    retry: false,
+  });
+
+  const saveNamedMutation = useMutation({
+    mutationFn: (name: string) =>
+      apiRequest("POST", "/api/resumes", {
+        name,
+        parsedData: resumeData,
+        selectedTemplate: templateId,
+        originalText: originalText ?? null,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/resumes"] });
+      toast({ title: "Resume saved!", description: "You can find it in 'My Resumes' on the upload screen." });
+    },
+    onError: () => {
+      toast({ title: "Save failed", description: "Could not save the resume. Please try again.", variant: "destructive" });
+    },
+  });
+
+  const deleteResumeMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/resumes/${id}`),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/resumes"] }); },
   });
 
   const handleParsed = async (parsed: ParsedResume, original?: string) => {
@@ -1810,6 +1916,12 @@ export default function ResumeBuilder() {
     }
   };
 
+  const handleLoadSaved = (r: { id: string; name: string; selectedTemplate: string; parsedData: ParsedResume }) => {
+    setResumeData(r.parsedData);
+    setTemplateId(r.selectedTemplate ?? "classic");
+    setStep(3);
+  };
+
   const steps: Array<{ n: number; label: string }> = [
     { n: 1, label: "Upload" },
     { n: 2, label: "Template" },
@@ -1845,18 +1957,80 @@ export default function ResumeBuilder() {
         ))}
       </div>
 
-      {/* Existing resume banner */}
-      {step === 1 && !isLoading && Boolean(existingResume?.parsedData) && (
-        <div className="max-w-2xl mx-auto w-full">
-          <div className="border rounded-lg p-3 bg-muted/30 flex items-center justify-between gap-3" data-testid="banner-existing-resume">
-            <div>
-              <p className="text-sm font-medium">You have a saved resume</p>
-              <p className="text-xs text-muted-foreground">Continue editing where you left off</p>
+      {/* My Resumes — shown on step 1 */}
+      {step === 1 && (
+        <div className="max-w-2xl mx-auto w-full space-y-2">
+          {/* Quick continue banner */}
+          {!isLoading && Boolean(existingResume?.parsedData) && (
+            <div className="border rounded-lg p-3 bg-muted/30 flex items-center justify-between gap-3" data-testid="banner-existing-resume">
+              <div>
+                <p className="text-sm font-medium">Continue where you left off</p>
+                <p className="text-xs text-muted-foreground">Resume your last editing session</p>
+              </div>
+              <Button size="sm" variant="outline" onClick={handleLoadExisting} data-testid="button-load-existing">
+                <FolderOpen className="h-3 w-3 mr-1" /> Open Last
+              </Button>
             </div>
-            <Button size="sm" variant="outline" onClick={handleLoadExisting} data-testid="button-load-existing">
-              Load Saved Resume
-            </Button>
-          </div>
+          )}
+
+          {/* Saved resumes list */}
+          {(savedLoading || savedResumes.length > 0) && (
+            <div className="border rounded-lg p-3 space-y-2" data-testid="section-saved-resumes">
+              <div className="flex items-center gap-2">
+                <Save className="h-4 w-4 text-muted-foreground" />
+                <p className="text-sm font-medium">My Saved Resumes</p>
+                <span className="text-xs text-muted-foreground ml-auto">{savedResumes.length} saved</span>
+              </div>
+              {savedLoading ? (
+                <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-3 w-3 animate-spin" /> Loading...
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {savedResumes.map((r) => (
+                    <div
+                      key={r.id}
+                      className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 bg-background hover:bg-muted/40 transition-colors"
+                      data-testid={`saved-resume-${r.id}`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileText className="h-4 w-4 text-primary shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium truncate">{r.name}</p>
+                          <p className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Clock className="h-3 w-3" />
+                            {new Date(r.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                            <span className="ml-1 capitalize">&middot; {r.selectedTemplate}</span>
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          data-testid={`button-load-resume-${r.id}`}
+                          onClick={() => handleLoadSaved(r)}
+                        >
+                          <FolderOpen className="h-3 w-3 mr-1" /> Open
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          data-testid={`button-delete-resume-${r.id}`}
+                          disabled={deleteResumeMutation.isPending}
+                          onClick={() => {
+                            if (confirm(`Delete "${r.name}"?`)) deleteResumeMutation.mutate(r.id);
+                          }}
+                        >
+                          <Trash2 className="h-3 w-3 text-destructive" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -1875,6 +2049,7 @@ export default function ResumeBuilder() {
             resumeData={resumeData}
             setResumeData={setResumeData}
             templateId={templateId}
+            onSaveNamed={async (name) => { await saveNamedMutation.mutateAsync(name); }}
           />
         )}
       </div>

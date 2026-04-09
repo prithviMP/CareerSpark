@@ -59,8 +59,12 @@ export interface IStorage {
 
   // Resume methods
   getResumeByUserId(userId: string): Promise<Resume | undefined>;
+  listResumesByUserId(userId: string): Promise<Resume[]>;
+  getResumeById(id: string): Promise<Resume | undefined>;
   upsertResume(userId: string, data: Omit<InsertResume, 'userId'>): Promise<Resume>;
+  createResume(data: InsertResume): Promise<Resume>;
   updateResume(id: string, updates: Partial<Resume>): Promise<Resume | undefined>;
+  deleteResume(id: string): Promise<void>;
   createTailoredResume(data: InsertTailoredResume): Promise<TailoredResume>;
   getLatestTailoredResume(resumeId: string): Promise<TailoredResume | undefined>;
 }
@@ -216,8 +220,31 @@ export class DatabaseStorage implements IStorage {
       .select()
       .from(resumes)
       .where(eq(resumes.userId, userId))
+      .orderBy(desc(resumes.updatedAt))
       .limit(1);
     return result[0];
+  }
+
+  async listResumesByUserId(userId: string): Promise<Resume[]> {
+    return db
+      .select()
+      .from(resumes)
+      .where(eq(resumes.userId, userId))
+      .orderBy(desc(resumes.updatedAt));
+  }
+
+  async getResumeById(id: string): Promise<Resume | undefined> {
+    const result = await db.select().from(resumes).where(eq(resumes.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createResume(data: InsertResume): Promise<Resume> {
+    const result = await db.insert(resumes).values({ ...data, updatedAt: new Date() }).returning();
+    return result[0];
+  }
+
+  async deleteResume(id: string): Promise<void> {
+    await db.delete(resumes).where(eq(resumes.id, id));
   }
 
   async upsertResume(userId: string, data: Omit<InsertResume, 'userId'>): Promise<Resume> {

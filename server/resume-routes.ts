@@ -919,6 +919,67 @@ export function registerResumeRoutes(app: Express) {
     }
   });
 
+  // GET /api/resumes - list all saved resumes for the user
+  app.get('/api/resumes', async (_req, res) => {
+    try {
+      const userId = await getAppUserId();
+      const list = await storage.listResumesByUserId(userId);
+      res.json(list);
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
+    }
+  });
+
+  // POST /api/resumes - save a named copy of the current resume
+  app.post('/api/resumes', async (req, res) => {
+    try {
+      const userId = await getAppUserId();
+      const body = req.body as { name?: unknown; parsedData?: unknown; selectedTemplate?: unknown; originalText?: unknown };
+
+      const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim() : 'Untitled Resume';
+      const parsedResult = ParsedResumeSchema.safeParse(body.parsedData);
+      if (!parsedResult.success) {
+        return res.status(400).json({ error: 'Invalid parsedData: ' + parsedResult.error.message });
+      }
+      const validTemplates = ['classic', 'modern', 'minimal', 'executive'];
+      const selectedTemplate = typeof body.selectedTemplate === 'string' && validTemplates.includes(body.selectedTemplate)
+        ? body.selectedTemplate : 'classic';
+      const originalText = typeof body.originalText === 'string' ? body.originalText : null;
+
+      const resume = await storage.createResume({
+        userId,
+        name,
+        parsedData: parsedResult.data,
+        selectedTemplate,
+        originalText,
+      });
+      res.json(resume);
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
+    }
+  });
+
+  // GET /api/resumes/:id - load a specific saved resume
+  app.get('/api/resumes/:id', async (req, res) => {
+    try {
+      const resume = await storage.getResumeById(req.params.id);
+      if (!resume) return res.status(404).json({ error: 'Resume not found' });
+      res.json(resume);
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
+    }
+  });
+
+  // DELETE /api/resumes/:id - delete a saved resume
+  app.delete('/api/resumes/:id', async (req, res) => {
+    try {
+      await storage.deleteResume(req.params.id);
+      res.json({ success: true });
+    } catch (err: unknown) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unknown error' });
+    }
+  });
+
   // POST /api/resume/parse-text - parse raw text with AI
   app.post('/api/resume/parse-text', async (req, res) => {
     try {
