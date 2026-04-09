@@ -1134,11 +1134,70 @@ function EditorStep({ resumeData, setResumeData, templateId, onSaveNamed }: {
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
   const [saveNamePending, setSaveNamePending] = useState(false);
+  const [pdfPending, setPdfPending] = useState(false);
+  const previewRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
   const toggleSection = (key: keyof typeof openSections) =>
     setOpenSections((p) => ({ ...p, [key]: !p[key] }));
+
+  const handleDownloadPdf = async () => {
+    const el = previewRef.current?.querySelector('[data-testid="resume-preview"]') as HTMLElement | null;
+    if (!el) return;
+    setPdfPending(true);
+    try {
+      await saveMutation.mutateAsync();
+      const html2canvas = (await import('html2canvas')).default;
+      const { jsPDF } = await import('jspdf');
+
+      const canvas = await html2canvas(el, {
+        scale: 2,
+        useCORS: true,
+        logging: false,
+        backgroundColor: '#ffffff',
+        windowWidth: el.scrollWidth,
+        windowHeight: el.scrollHeight,
+      });
+
+      const PDF_W = 210; // A4 width in mm
+      const PDF_H = 297; // A4 height in mm
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+      // Canvas is scale:2, so real pixel dims are canvas.width/2 x canvas.height/2
+      const realW = canvas.width / 2;
+      const realH = canvas.height / 2;
+      const pxPerMm = realW / PDF_W;
+      const pageHeightPx = PDF_H * pxPerMm;
+
+      let offsetPx = 0;
+      let firstPage = true;
+      while (offsetPx < realH) {
+        if (!firstPage) pdf.addPage();
+        firstPage = false;
+
+        const sliceH = Math.min(pageHeightPx, realH - offsetPx);
+        const sliceCanvas = document.createElement('canvas');
+        sliceCanvas.width = canvas.width;
+        sliceCanvas.height = Math.ceil(sliceH * 2);
+        const ctx = sliceCanvas.getContext('2d')!;
+        ctx.drawImage(canvas, 0, offsetPx * 2, canvas.width, sliceCanvas.height, 0, 0, canvas.width, sliceCanvas.height);
+
+        const imgData = sliceCanvas.toDataURL('image/jpeg', 0.95);
+        pdf.addImage(imgData, 'JPEG', 0, 0, PDF_W, sliceH / pxPerMm);
+        offsetPx += pageHeightPx;
+      }
+
+      const filename = (resumeData.contact?.name || 'resume')
+        .replace(/[^a-zA-Z0-9\s]/g, '').trim().replace(/\s+/g, '_') || 'resume';
+      pdf.save(`${filename}.pdf`);
+    } catch (err) {
+      console.error('Client-side PDF failed, falling back:', err);
+      window.location.href = '/api/resume/export/pdf';
+    } finally {
+      setPdfPending(false);
+    }
+  };
 
   const updateContact = (field: string, value: string) =>
     setResumeData({ ...resumeData, contact: { ...resumeData.contact, [field]: value } });
@@ -1736,13 +1795,12 @@ function EditorStep({ resumeData, setResumeData, templateId, onSaveNamed }: {
               size="sm"
               variant="outline"
               data-testid="button-download-pdf"
-              disabled={saveMutation.isPending}
-              onClick={async () => {
-                await saveMutation.mutateAsync();
-                window.location.href = '/api/resume/export/pdf';
-              }}
+              disabled={pdfPending || saveMutation.isPending}
+              onClick={handleDownloadPdf}
             >
-              <Download className="h-3 w-3 mr-1" /> PDF
+              {pdfPending
+                ? <><Loader2 className="h-3 w-3 mr-1 animate-spin" /> Generating…</>
+                : <><Download className="h-3 w-3 mr-1" /> PDF</>}
             </Button>
             <Button
               size="sm"
@@ -1770,7 +1828,7 @@ function EditorStep({ resumeData, setResumeData, templateId, onSaveNamed }: {
           </div>
         </div>
         <div className="flex-1 overflow-y-auto rounded-lg border bg-gray-100 p-3">
-          <div className="max-w-[680px] mx-auto">
+          <div ref={previewRef} className="max-w-[680px] mx-auto">
             <ResumePreview data={resumeData} templateId={templateId} />
           </div>
         </div>
