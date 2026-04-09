@@ -56,3 +56,8 @@ expertMode = true
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 20000
+
+[userenv]
+
+[userenv.shared]
+OPENROUTER_API_KEY = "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"
