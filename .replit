@@ -49,3 +49,15 @@ timeoutMs = 20000
 
 [userenv.shared]
 OPENROUTER_API_KEY = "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"
+
+[[ports]]
+localPort = 5000
+externalPort = 80
+
+[[ports]]
+localPort = 23636
+externalPort = 3001
+
+[[ports]]
+localPort = 23637
+externalPort = 3000
