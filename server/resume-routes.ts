@@ -11,8 +11,13 @@ import { Document, Packer, Paragraph, TextRun, BorderStyle } from "docx";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
+const FREE_MODEL = 'mistralai/mistral-small-3.1-24b-instruct:free';
+
 function getOpenAI() {
-  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  return new OpenAI({
+    baseURL: 'https://openrouter.ai/api/v1',
+    apiKey: process.env.OPENROUTER_API_KEY,
+  });
 }
 
 // User context helper (demo-user pattern matching rest of codebase)
@@ -78,7 +83,7 @@ export type TailorResponse = z.infer<typeof TailorResponseSchema>;
 async function parseResumeText(text: string): Promise<ParsedResume> {
   const openai = getOpenAI();
   const response = await openai.chat.completions.create({
-    model: "gpt-4o",
+    model: FREE_MODEL,
     messages: [
       {
         role: "system",
@@ -607,7 +612,7 @@ export function registerResumeRoutes(app: Express) {
 
       const openai = getOpenAI();
       const response = await openai.chat.completions.create({
-        model: "gpt-4o",
+        model: FREE_MODEL,
         messages: [
           {
             role: "system",
