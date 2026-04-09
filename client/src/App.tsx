@@ -17,6 +17,7 @@ import QuickGenerate from "@/pages/quick-generate";
 import Posts from "@/pages/posts";
 import Analytics from "@/pages/analytics";
 import Settings from "@/pages/settings";
+import ResumeBuilder from "@/pages/resume-builder";
 import NotFound from "@/pages/not-found";
 
 const pageTitles: Record<string, string> = {
@@ -28,6 +29,7 @@ const pageTitles: Record<string, string> = {
   "/posts": "Posts",
   "/analytics": "Analytics",
   "/settings": "Settings",
+  "/resume": "Resume Builder",
 };
 
 function AppHeader() {
@@ -70,6 +72,7 @@ function Router() {
       <Route path="/posts" component={Posts} />
       <Route path="/analytics" component={Analytics} />
       <Route path="/settings" component={Settings} />
+      <Route path="/resume" component={ResumeBuilder} />
       <Route component={NotFound} />
     </Switch>
   );

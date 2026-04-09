@@ -1,0 +1,718 @@
+import type { Express } from "express";
+import multer from "multer";
+import OpenAI from "openai";
+import { z } from "zod";
+import { storage } from "./storage";
+import type { ParsedResume } from "@shared/schema";
+import { RESUME_TEMPLATES } from "@shared/resume-templates";
+import type { ResumeTemplate } from "@shared/resume-templates";
+import { jsPDF } from "jspdf";
+import { Document, Packer, Paragraph, TextRun, BorderStyle } from "docx";
+
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
+
+function getOpenAI() {
+  return new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+}
+
+// User context helper (demo-user pattern matching rest of codebase)
+async function getAppUserId(): Promise<string> {
+  let user = await storage.getUserByUsername('demo_user');
+  if (!user) {
+    user = await storage.createUser({ username: 'demo_user', password: 'demo' });
+  }
+  return user.id;
+}
+
+// Zod schemas for AI response validation
+const ParsedResumeSchema = z.object({
+  contact: z.object({
+    name: z.string(),
+    email: z.string(),
+    phone: z.string().optional(),
+    location: z.string().optional(),
+    linkedin: z.string().optional(),
+    website: z.string().optional(),
+  }),
+  summary: z.string().default(''),
+  experience: z.array(z.object({
+    id: z.string(),
+    title: z.string(),
+    company: z.string(),
+    startDate: z.string(),
+    endDate: z.string(),
+    bullets: z.array(z.object({
+      id: z.string(),
+      text: z.string(),
+      modified: z.boolean().default(false),
+    })).default([]),
+  })).default([]),
+  skills: z.array(z.string()).default([]),
+  education: z.array(z.object({
+    id: z.string(),
+    degree: z.string(),
+    school: z.string(),
+    startDate: z.string(),
+    endDate: z.string(),
+  })).default([]),
+});
+
+const TailorResponseSchema = z.object({
+  tailoredSummary: z.string().nullable(),
+  tailoredExperience: z.array(z.object({
+    id: z.string(),
+    bullets: z.array(z.object({
+      id: z.string(),
+      text: z.string(),
+      modified: z.boolean(),
+    })),
+  })).nullable(),
+  tailoredSkills: z.array(z.string()).nullable(),
+  changedBulletIds: z.array(z.string()),
+  explanation: z.string(),
+});
+
+export type TailorResponse = z.infer<typeof TailorResponseSchema>;
+
+// AI helpers
+async function parseResumeText(text: string): Promise<ParsedResume> {
+  const openai = getOpenAI();
+  const response = await openai.chat.completions.create({
+    model: "gpt-4o",
+    messages: [
+      {
+        role: "system",
+        content: `You are a resume parser. Extract structured data from resume text and return ONLY valid JSON matching this exact schema. Generate unique IDs for array items using format "role_1", "bullet_1" etc.
+
+Schema:
+{
+  "contact": { "name": "string", "email": "string", "phone": "string (optional)", "location": "string (optional)", "linkedin": "string (optional)", "website": "string (optional)" },
+  "summary": "string",
+  "experience": [{ "id": "string", "title": "string", "company": "string", "startDate": "string", "endDate": "string", "bullets": [{ "id": "string", "text": "string", "modified": false }] }],
+  "skills": ["string"],
+  "education": [{ "id": "string", "degree": "string", "school": "string", "startDate": "string", "endDate": "string" }]
+}
+
+Return only the JSON, no markdown.`
+      },
+      { role: "user", content: `Parse this resume:\n\n${text}` }
+    ],
+    temperature: 0.1,
+  });
+
+  const content = response.choices[0].message.content ?? '{}';
+  const cleaned = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+  const raw = JSON.parse(cleaned);
+  return ParsedResumeSchema.parse(raw);
+}
+
+// PDF Generation with auto-fit
+// Strategy: measure all content at nominal sizes, compute total height,
+// then scale spacing (sectionGap, roleGap, bulletGap, lineHeight) uniformly
+// so that content fits within the page body height (pageH - 2*margin).
+
+interface LayoutBlock {
+  type: 'section-header' | 'role-header' | 'bullet' | 'text';
+  lines: string[];
+  fontSize: number;
+  bold?: boolean;
+  color?: string;
+  rightLabel?: string;
+  indentLeft?: number;
+}
+
+function buildBlocks(resumeData: ParsedResume, template: ResumeTemplate, contentW: number, doc: jsPDF): LayoutBlock[] {
+  const blocks: LayoutBlock[] = [];
+
+  const wrapText = (text: string, maxWidth: number, fontSize: number): string[] => {
+    doc.setFontSize(fontSize);
+    return doc.splitTextToSize(text, maxWidth);
+  };
+
+  // Summary
+  if (resumeData.summary) {
+    blocks.push({ type: 'section-header', lines: ['SUMMARY'], fontSize: template.fontSize.heading, bold: true });
+    const lines = wrapText(resumeData.summary, contentW, template.fontSize.body);
+    blocks.push({ type: 'text', lines, fontSize: template.fontSize.body });
+  }
+
+  // Experience
+  if (resumeData.experience?.length > 0) {
+    blocks.push({ type: 'section-header', lines: ['EXPERIENCE'], fontSize: template.fontSize.heading, bold: true });
+    for (const role of resumeData.experience) {
+      blocks.push({
+        type: 'role-header',
+        lines: [`${role.title} — ${role.company}`],
+        fontSize: template.fontSize.subheading,
+        bold: true,
+        rightLabel: `${role.startDate} – ${role.endDate}`,
+      });
+      for (const bullet of (role.bullets ?? [])) {
+        const blines = wrapText(`• ${bullet.text}`, contentW - 12, template.fontSize.body);
+        blocks.push({ type: 'bullet', lines: blines, fontSize: template.fontSize.body, indentLeft: 8 });
+      }
+    }
+  }
+
+  // Skills
+  if (resumeData.skills?.length > 0) {
+    blocks.push({ type: 'section-header', lines: ['SKILLS'], fontSize: template.fontSize.heading, bold: true });
+    const lines = wrapText(resumeData.skills.join(' • '), contentW, template.fontSize.body);
+    blocks.push({ type: 'text', lines, fontSize: template.fontSize.body });
+  }
+
+  // Education
+  if (resumeData.education?.length > 0) {
+    blocks.push({ type: 'section-header', lines: ['EDUCATION'], fontSize: template.fontSize.heading, bold: true });
+    for (const edu of resumeData.education) {
+      blocks.push({
+        type: 'role-header',
+        lines: [edu.degree],
+        fontSize: template.fontSize.subheading,
+        bold: true,
+        rightLabel: `${edu.startDate} – ${edu.endDate}`,
+      });
+      blocks.push({ type: 'text', lines: [edu.school], fontSize: template.fontSize.body, color: '#555555' });
+    }
+  }
+
+  return blocks;
+}
+
+function computeNominalHeight(blocks: LayoutBlock[], lineHeight: number, sectionGap: number, roleGap: number, bulletGap: number): number {
+  let h = 0;
+  for (const block of blocks) {
+    if (block.type === 'section-header') {
+      h += sectionGap + block.fontSize + 4; // gap before + header + rule spacing
+    } else if (block.type === 'role-header') {
+      h += roleGap + block.fontSize + 2;
+    } else if (block.type === 'bullet') {
+      h += block.lines.length * lineHeight + bulletGap;
+    } else {
+      h += block.lines.length * lineHeight;
+    }
+  }
+  return h;
+}
+
+// Maps template font family to jsPDF built-in font name
+function pdfFont(template: ResumeTemplate): 'times' | 'helvetica' {
+  return template.fontFamily.toLowerCase().includes('serif') &&
+    !template.fontFamily.toLowerCase().includes('sans')
+    ? 'times'
+    : 'helvetica';
+}
+
+// Returns nominal spacing multipliers per template spacing profile
+function spacingProfile(spacing: ResumeTemplate['spacing']): { sectionGap: number; roleGap: number; bulletGap: number } {
+  if (spacing === 'compact') return { sectionGap: 7, roleGap: 4, bulletGap: 0 };
+  if (spacing === 'relaxed') return { sectionGap: 14, roleGap: 8, bulletGap: 2 };
+  return { sectionGap: 10, roleGap: 6, bulletGap: 1 };
+}
+
+function generatePdf(resumeData: ParsedResume, templateId: string): Buffer {
+  const template = RESUME_TEMPLATES[templateId] ?? RESUME_TEMPLATES['classic'];
+  const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+  const font = pdfFont(template);
+
+  const pageW = 612;
+  const pageH = 792;
+  const margin = 48;
+  const contentW = pageW - margin * 2;
+  const isTwoColumn = template.layout === 'two-column-header';
+
+  const hexToRgb = (hex: string): [number, number, number] => [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+  ];
+  const [accentR, accentG, accentB] = hexToRgb(template.accentColor);
+
+  const setColor = (hex: string) => {
+    const [r, g, b] = hexToRgb(hex);
+    doc.setTextColor(r, g, b);
+  };
+
+  // Header height depends on layout
+  const headerH = isTwoColumn
+    ? template.fontSize.name + 12 // name only row, contact in right column
+    : template.fontSize.name + 8 + template.fontSize.small + 10;
+
+  const bodyH = pageH - margin - headerH - margin;
+
+  const profile = spacingProfile(template.spacing);
+  const nominalLineH = template.fontSize.body + 2;
+
+  const blocks = buildBlocks(resumeData, template, contentW, doc);
+  const nominalH = computeNominalHeight(blocks, nominalLineH, profile.sectionGap, profile.roleGap, profile.bulletGap);
+
+  // Scale gap spacing uniformly to fit page; protect a minimum scale of 0.6
+  const scaleFactor = nominalH > 0 ? Math.max(0.6, Math.min(1.0, bodyH / nominalH)) : 1.0;
+  const lineH = nominalLineH * scaleFactor;
+  const sectionGap = profile.sectionGap * scaleFactor;
+  const roleGap = profile.roleGap * scaleFactor;
+  const bulletGap = profile.bulletGap * scaleFactor;
+
+  let y = margin;
+
+  if (isTwoColumn) {
+    // Modern: two-column header — name + title left, contact info right
+    const rightColW = contentW * 0.4;
+    const leftColW = contentW - rightColW - 10;
+
+    doc.setFontSize(template.fontSize.name);
+    setColor(template.accentColor);
+    doc.setFont(font, 'bold');
+    doc.text(resumeData.contact.name || 'Your Name', margin, y + template.fontSize.name);
+
+    // Contact info stacked in right column
+    const contactParts = [
+      resumeData.contact.email,
+      resumeData.contact.phone,
+      resumeData.contact.location,
+      resumeData.contact.linkedin,
+    ].filter((s): s is string => !!s);
+
+    doc.setFontSize(template.fontSize.small);
+    setColor('#555555');
+    doc.setFont(font, 'normal');
+    let cy = y + template.fontSize.name - contactParts.length * (template.fontSize.small + 2) + (template.fontSize.small + 2);
+    const contactX = margin + leftColW + 10;
+    for (const part of contactParts) {
+      doc.text(part, contactX, cy);
+      cy += template.fontSize.small + 2;
+    }
+
+    // Accent rule below header
+    y += template.fontSize.name + 6;
+    doc.setDrawColor(accentR, accentG, accentB);
+    doc.setLineWidth(1);
+    doc.line(margin, y, margin + contentW, y);
+    y += 10;
+  } else {
+    // Classic / Minimal: single-column header
+    doc.setFontSize(template.fontSize.name);
+    setColor(template.accentColor);
+    doc.setFont(font, 'bold');
+    doc.text(resumeData.contact.name || 'Your Name', margin, y + template.fontSize.name);
+    y += template.fontSize.name + 8;
+
+    const contactParts = [
+      resumeData.contact.email,
+      resumeData.contact.phone,
+      resumeData.contact.location,
+      resumeData.contact.linkedin,
+    ].filter((s): s is string => !!s);
+
+    doc.setFontSize(template.fontSize.small);
+    setColor('#555555');
+    doc.setFont(font, 'normal');
+    doc.text(contactParts.join(' | '), margin, y + template.fontSize.small);
+    y += template.fontSize.small + 10;
+  }
+
+  // Draw content blocks
+  for (const block of blocks) {
+    if (block.type === 'section-header') {
+      y += sectionGap;
+      doc.setFontSize(block.fontSize);
+      doc.setFont(font, 'bold');
+      setColor(template.textColor);
+
+      if (template.sectionHeaderStyle === 'underline') {
+        doc.text(block.lines[0], margin, y + block.fontSize);
+        doc.setDrawColor(accentR, accentG, accentB);
+        doc.setLineWidth(0.5);
+        doc.line(margin, y + block.fontSize + 2, margin + contentW, y + block.fontSize + 2);
+      } else if (template.sectionHeaderStyle === 'accent-bar') {
+        doc.setFillColor(accentR, accentG, accentB);
+        doc.rect(margin, y + 1, 3, block.fontSize, 'F');
+        doc.text(block.lines[0], margin + 8, y + block.fontSize);
+      } else {
+        // thin-rule (minimal)
+        doc.text(block.lines[0], margin, y + block.fontSize);
+        doc.setDrawColor(200, 200, 200);
+        doc.setLineWidth(0.4);
+        doc.line(margin, y + block.fontSize + 3, margin + contentW, y + block.fontSize + 3);
+      }
+      y += block.fontSize + 4;
+    } else if (block.type === 'role-header') {
+      y += roleGap;
+      doc.setFontSize(block.fontSize);
+      doc.setFont(font, 'bold');
+      setColor(template.textColor);
+      doc.text(block.lines[0], margin, y + block.fontSize);
+
+      if (block.rightLabel) {
+        doc.setFontSize(template.fontSize.small);
+        doc.setFont(font, 'normal');
+        setColor('#666666');
+        const labelW = doc.getTextWidth(block.rightLabel);
+        doc.text(block.rightLabel, margin + contentW - labelW, y + block.fontSize);
+      }
+      y += block.fontSize + 2;
+    } else if (block.type === 'bullet') {
+      const indent = block.indentLeft ?? 0;
+      doc.setFontSize(block.fontSize);
+      doc.setFont(font, 'normal');
+      setColor(template.textColor);
+      for (const line of block.lines) {
+        doc.text(line, margin + indent, y + block.fontSize);
+        y += lineH;
+      }
+      y += bulletGap;
+    } else {
+      doc.setFontSize(block.fontSize);
+      doc.setFont(font, 'normal');
+      setColor(block.color ?? template.textColor);
+      for (const line of block.lines) {
+        doc.text(line, margin, y + block.fontSize);
+        y += lineH;
+      }
+    }
+  }
+
+  return Buffer.from(doc.output('arraybuffer'));
+}
+
+// Returns the primary font name for DOCX TextRun based on template
+function docxFont(template: ResumeTemplate): string {
+  if (template.fontFamily.toLowerCase().includes('georgia') || template.fontFamily.toLowerCase().includes('times new roman')) {
+    return 'Georgia';
+  }
+  if (template.fontFamily.toLowerCase().includes('inter') || template.fontFamily.toLowerCase().includes('segoe')) {
+    return 'Calibri';
+  }
+  return 'Arial';
+}
+
+async function generateDocx(resumeData: ParsedResume, templateId: string): Promise<Buffer> {
+  const template = RESUME_TEMPLATES[templateId] ?? RESUME_TEMPLATES['classic'];
+  const accentHex = template.accentColor.slice(1);
+  const font = docxFont(template);
+
+  // Spacing before sections varies by template spacing profile
+  const beforeSection = template.spacing === 'relaxed' ? 280 : template.spacing === 'compact' ? 140 : 200;
+  const afterSection = template.spacing === 'relaxed' ? 120 : 80;
+
+  const children: Paragraph[] = [];
+
+  // Name heading
+  children.push(new Paragraph({
+    children: [new TextRun({
+      text: resumeData.contact.name || 'Your Name',
+      bold: true,
+      size: template.fontSize.name * 2,
+      color: accentHex,
+      font,
+    })],
+    spacing: { after: 80 },
+  }));
+
+  // Contact line — for Modern template show stacked, others as single line
+  const contactParts = [
+    resumeData.contact.email,
+    resumeData.contact.phone,
+    resumeData.contact.location,
+    resumeData.contact.linkedin,
+  ].filter((s): s is string => !!s);
+
+  if (template.layout === 'two-column-header') {
+    // Modern: one TextRun per contact item separated by pipe on same paragraph
+    children.push(new Paragraph({
+      children: contactParts.map((part, i) => new TextRun({
+        text: i === 0 ? part : `  |  ${part}`,
+        size: template.fontSize.small * 2,
+        color: '555555',
+        font,
+      })),
+      spacing: { after: 160 },
+    }));
+  } else {
+    children.push(new Paragraph({
+      children: [new TextRun({ text: contactParts.join(' | '), size: template.fontSize.small * 2, color: '555555', font })],
+      spacing: { after: 160 },
+    }));
+  }
+
+  // Section header builder — adapts border style per template
+  const addSection = (title: string) => {
+    const borderColor = template.sectionHeaderStyle === 'thin-rule' ? 'CCCCCC' : accentHex;
+    const borderSize = template.sectionHeaderStyle === 'thin-rule' ? 4 : 6;
+    const sectionColor = template.sectionHeaderStyle === 'thin-rule' ? template.textColor.slice(1) : accentHex;
+    children.push(new Paragraph({
+      children: [new TextRun({
+        text: title.toUpperCase(),
+        bold: true,
+        size: template.fontSize.heading * 2,
+        color: sectionColor,
+        font,
+      })],
+      border: { bottom: { color: borderColor, space: 1, style: BorderStyle.SINGLE, size: borderSize } },
+      spacing: { before: beforeSection, after: afterSection },
+    }));
+  };
+
+  // Summary
+  if (resumeData.summary) {
+    addSection('Summary');
+    children.push(new Paragraph({
+      children: [new TextRun({ text: resumeData.summary, size: template.fontSize.body * 2, font })],
+      spacing: { after: 80 },
+    }));
+  }
+
+  // Experience
+  if (resumeData.experience?.length > 0) {
+    addSection('Experience');
+    for (const role of resumeData.experience) {
+      children.push(new Paragraph({
+        children: [
+          new TextRun({ text: `${role.title} — ${role.company}`, bold: true, size: template.fontSize.subheading * 2, font }),
+          new TextRun({ text: `\t${role.startDate} – ${role.endDate}`, size: template.fontSize.small * 2, color: '666666', font }),
+        ],
+        spacing: { after: 40 },
+      }));
+      for (const bullet of (role.bullets ?? [])) {
+        children.push(new Paragraph({
+          children: [new TextRun({ text: bullet.text, size: template.fontSize.body * 2, font })],
+          bullet: { level: 0 },
+          spacing: { after: 40 },
+        }));
+      }
+    }
+  }
+
+  // Skills
+  if (resumeData.skills?.length > 0) {
+    addSection('Skills');
+    children.push(new Paragraph({
+      children: [new TextRun({ text: resumeData.skills.join(' • '), size: template.fontSize.body * 2, font })],
+      spacing: { after: 80 },
+    }));
+  }
+
+  // Education
+  if (resumeData.education?.length > 0) {
+    addSection('Education');
+    for (const edu of resumeData.education) {
+      children.push(new Paragraph({
+        children: [
+          new TextRun({ text: edu.degree, bold: true, size: template.fontSize.subheading * 2, font }),
+          new TextRun({ text: `\t${edu.startDate} – ${edu.endDate}`, size: template.fontSize.small * 2, color: '666666', font }),
+        ],
+        spacing: { after: 40 },
+      }));
+      children.push(new Paragraph({
+        children: [new TextRun({ text: edu.school, size: template.fontSize.body * 2, color: '555555', font })],
+        spacing: { after: 80 },
+      }));
+    }
+  }
+
+  const doc = new Document({ sections: [{ children }] });
+  return await Packer.toBuffer(doc);
+}
+
+// Route registration
+export function registerResumeRoutes(app: Express) {
+  // GET /api/resume - fetch current user's resume
+  app.get('/api/resume', async (_req, res) => {
+    try {
+      const userId = await getAppUserId();
+      const resume = await storage.getResumeByUserId(userId);
+      if (!resume) return res.status(404).json({ error: 'No resume found' });
+      res.json(resume);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // PUT /api/resume - save/upsert edits
+  app.put('/api/resume', async (req, res) => {
+    try {
+      const userId = await getAppUserId();
+      const body = req.body as { parsedData?: unknown; selectedTemplate?: unknown; originalText?: unknown };
+
+      // Validate parsedData shape to prevent malformed data breaking export/render
+      const parsedResult = ParsedResumeSchema.safeParse(body.parsedData);
+      if (!parsedResult.success) {
+        return res.status(400).json({ error: 'Invalid parsedData: ' + parsedResult.error.message });
+      }
+
+      const validTemplates = ['classic', 'modern', 'minimal'];
+      const selectedTemplate = typeof body.selectedTemplate === 'string' && validTemplates.includes(body.selectedTemplate)
+        ? body.selectedTemplate
+        : 'classic';
+
+      const originalText = typeof body.originalText === 'string' ? body.originalText : null;
+
+      const resume = await storage.upsertResume(userId, {
+        parsedData: parsedResult.data,
+        selectedTemplate,
+        originalText,
+      });
+      res.json(resume);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // POST /api/resume/parse-text - parse raw text with AI
+  app.post('/api/resume/parse-text', async (req, res) => {
+    try {
+      const { text } = req.body as { text: string };
+      if (!text || !text.trim()) return res.status(400).json({ error: 'text is required' });
+      const parsed = await parseResumeText(text);
+      res.json({ parsed });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      console.error('Resume parse error:', message);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // POST /api/resume/upload - parse PDF with multer + pdf-parse + AI
+  app.post('/api/resume/upload', upload.single('resume'), async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
+
+      const { PDFParse } = await import('pdf-parse');
+      const parser = new PDFParse({ data: new Uint8Array(req.file.buffer) });
+      const textResult = await parser.getText();
+      const text = textResult.text;
+
+      if (!text || text.trim().length < 50) {
+        return res.status(400).json({ error: 'Could not extract text from PDF. Please paste your resume text instead.' });
+      }
+
+      const parsed = await parseResumeText(text);
+      res.json({ parsed, originalText: text });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      console.error('PDF upload error:', message);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // POST /api/resume/tailor - AI tailoring
+  app.post('/api/resume/tailor', async (req, res) => {
+    try {
+      const { resumeData, instruction } = req.body as { resumeData: ParsedResume; instruction: string };
+      if (!resumeData || !instruction) {
+        return res.status(400).json({ error: 'resumeData and instruction are required' });
+      }
+
+      const openai = getOpenAI();
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "system",
+            content: `You are an expert resume coach. Given a resume and an instruction (e.g., tailoring for a job description, rewriting sections), return ONLY valid JSON with the changed sections.
+
+Your response MUST follow this exact schema:
+{
+  "tailoredSummary": "string or null (null if not modified)",
+  "tailoredExperience": [{ "id": "string (matches original role id)", "bullets": [{ "id": "string", "text": "string", "modified": true }] }] or null,
+  "tailoredSkills": ["string"] or null,
+  "changedBulletIds": ["string"],
+  "explanation": "string (brief explanation of changes)"
+}
+
+Rules:
+- Preserve company names, titles, dates, and factual information
+- Only modify bullets and summary — never invent experience
+- When tailoring for a job description, mirror the JD's keywords naturally
+- Mark modified bullets with "modified": true and include their IDs in changedBulletIds
+- Return only sections that were actually changed
+- Return only the JSON, no markdown`
+          },
+          {
+            role: "user",
+            content: `Resume:\n${JSON.stringify(resumeData, null, 2)}\n\nInstruction: ${instruction}`
+          }
+        ],
+        temperature: 0.3,
+      });
+
+      const content = response.choices[0].message.content ?? '{}';
+      const cleaned = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      const tailored = TailorResponseSchema.parse(JSON.parse(cleaned));
+
+      // Persist tailored version
+      const userId = await getAppUserId();
+      const baseResume = await storage.getResumeByUserId(userId);
+      if (baseResume) {
+        await storage.createTailoredResume({
+          resumeId: baseResume.id,
+          jobDescription: instruction,
+          tailoredData: tailored,
+        });
+      }
+
+      res.json(tailored);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      console.error('Tailor error:', message);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // GET /api/resume/tailored - get latest tailored version
+  app.get('/api/resume/tailored', async (_req, res) => {
+    try {
+      const userId = await getAppUserId();
+      const resume = await storage.getResumeByUserId(userId);
+      if (!resume) return res.status(404).json({ error: 'No resume found' });
+      const tailored = await storage.getLatestTailoredResume(resume.id);
+      if (!tailored) return res.status(404).json({ error: 'No tailored version found' });
+      res.json(tailored);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // GET /api/resume/export/pdf
+  app.get('/api/resume/export/pdf', async (_req, res) => {
+    try {
+      const userId = await getAppUserId();
+      const resume = await storage.getResumeByUserId(userId);
+      if (!resume) return res.status(404).json({ error: 'No resume found' });
+
+      const parsedData = resume.parsedData as unknown as ParsedResume;
+      const buffer = generatePdf(parsedData, resume.selectedTemplate);
+
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', 'attachment; filename="resume.pdf"');
+      res.send(buffer);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      console.error('PDF export error:', message);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // GET /api/resume/export/docx
+  app.get('/api/resume/export/docx', async (_req, res) => {
+    try {
+      const userId = await getAppUserId();
+      const resume = await storage.getResumeByUserId(userId);
+      if (!resume) return res.status(404).json({ error: 'No resume found' });
+
+      const parsedData = resume.parsedData as unknown as ParsedResume;
+      const buffer = await generateDocx(parsedData, resume.selectedTemplate);
+
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      res.setHeader('Content-Disposition', 'attachment; filename="resume.docx"');
+      res.send(buffer);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      console.error('DOCX export error:', message);
+      res.status(500).json({ error: message });
+    }
+  });
+}

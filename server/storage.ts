@@ -11,11 +11,17 @@ import {
   type InsertAnalytics,
   type ContentIdea,
   type InsertContentIdea,
+  type Resume,
+  type InsertResume,
+  type TailoredResume,
+  type InsertTailoredResume,
   users,
   personas,
   posts,
   analytics,
   contentIdeas,
+  resumes,
+  tailoredResumes,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -50,6 +56,13 @@ export interface IStorage {
   createIdeas(ideas: InsertContentIdea[]): Promise<ContentIdea[]>;
   markIdeaAsUsed(id: string): Promise<ContentIdea | undefined>;
   deleteOldIdeas(hoursAgo: number): Promise<void>;
+
+  // Resume methods
+  getResumeByUserId(userId: string): Promise<Resume | undefined>;
+  upsertResume(userId: string, data: Omit<InsertResume, 'userId'>): Promise<Resume>;
+  updateResume(id: string, updates: Partial<Resume>): Promise<Resume | undefined>;
+  createTailoredResume(data: InsertTailoredResume): Promise<TailoredResume>;
+  getLatestTailoredResume(resumeId: string): Promise<TailoredResume | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -195,6 +208,58 @@ export class DatabaseStorage implements IStorage {
     cutoffTime.setHours(cutoffTime.getHours() - hoursAgo);
     
     await db.delete(contentIdeas).where(gte(contentIdeas.generatedAt, cutoffTime));
+  }
+
+  // Resume methods
+  async getResumeByUserId(userId: string): Promise<Resume | undefined> {
+    const result = await db
+      .select()
+      .from(resumes)
+      .where(eq(resumes.userId, userId))
+      .limit(1);
+    return result[0];
+  }
+
+  async upsertResume(userId: string, data: Omit<InsertResume, 'userId'>): Promise<Resume> {
+    const existing = await this.getResumeByUserId(userId);
+    if (existing) {
+      const result = await db
+        .update(resumes)
+        .set({ ...data, updatedAt: new Date() })
+        .where(eq(resumes.id, existing.id))
+        .returning();
+      return result[0];
+    } else {
+      const result = await db
+        .insert(resumes)
+        .values({ userId, ...data, updatedAt: new Date() })
+        .returning();
+      return result[0];
+    }
+  }
+
+  async updateResume(id: string, updates: Partial<Resume>): Promise<Resume | undefined> {
+    const result = await db
+      .update(resumes)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(resumes.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async createTailoredResume(data: InsertTailoredResume): Promise<TailoredResume> {
+    const result = await db.insert(tailoredResumes).values(data).returning();
+    return result[0];
+  }
+
+  async getLatestTailoredResume(resumeId: string): Promise<TailoredResume | undefined> {
+    const result = await db
+      .select()
+      .from(tailoredResumes)
+      .where(eq(tailoredResumes.resumeId, resumeId))
+      .orderBy(desc(tailoredResumes.createdAt))
+      .limit(1);
+    return result[0];
   }
 }
 

@@ -13,8 +13,11 @@ import {
 import { publishToLinkedIn, getLinkedInMemberUrn } from "./linkedin/posting";
 import { createOAuthState, verifyOAuthState } from "./linkedin/oauth-state";
 import { scrapeLinkedInPosts } from "./services/linkedin-scraper";
+import { registerResumeRoutes } from "./resume-routes";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Resume Builder routes
+  registerResumeRoutes(app);
   // LinkedIn OAuth Routes (Secure with state verification)
   app.get("/api/auth/linkedin", async (req, res) => {
     try {

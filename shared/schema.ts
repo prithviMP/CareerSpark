@@ -3,6 +3,47 @@ import { pgTable, text, varchar, timestamp, jsonb, integer } from "drizzle-orm/p
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Resume data types
+export interface ResumeContact {
+  name: string;
+  email: string;
+  phone?: string;
+  location?: string;
+  linkedin?: string;
+  website?: string;
+}
+
+export interface ResumeBullet {
+  id: string;
+  text: string;
+  modified?: boolean;
+}
+
+export interface ResumeRole {
+  id: string;
+  title: string;
+  company: string;
+  startDate: string;
+  endDate: string;
+  bullets: ResumeBullet[];
+}
+
+export interface ResumeEducation {
+  id: string;
+  degree: string;
+  school: string;
+  startDate: string;
+  endDate: string;
+}
+
+export interface ParsedResume {
+  contact: ResumeContact;
+  summary: string;
+  experience: ResumeRole[];
+  skills: string[];
+  education: ResumeEducation[];
+}
+
 // Users table (for authentication and LinkedIn OAuth)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -72,6 +113,41 @@ export const insertPostSchema = createInsertSchema(posts).omit({
 
 export type InsertPost = z.infer<typeof insertPostSchema>;
 export type Post = typeof posts.$inferSelect;
+
+// Resumes table - User base resumes
+export const resumes = pgTable("resumes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  parsedData: jsonb("parsed_data").notNull(), // ParsedResume JSON
+  selectedTemplate: text("selected_template").notNull().default('classic'), // 'classic' | 'modern' | 'minimal'
+  originalText: text("original_text"), // raw text from upload/paste
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertResumeSchema = createInsertSchema(resumes).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export type InsertResume = z.infer<typeof insertResumeSchema>;
+export type Resume = typeof resumes.$inferSelect;
+
+// Tailored Resumes table - AI-tailored versions per job description
+export const tailoredResumes = pgTable("tailored_resumes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  resumeId: varchar("resume_id").references(() => resumes.id, { onDelete: 'cascade' }).notNull(),
+  jobDescription: text("job_description").notNull(),
+  tailoredData: jsonb("tailored_data").notNull(), // partial ParsedResume — only modified sections
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertTailoredResumeSchema = createInsertSchema(tailoredResumes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTailoredResume = z.infer<typeof insertTailoredResumeSchema>;
+export type TailoredResume = typeof tailoredResumes.$inferSelect;
 
 // Analytics table - Post performance metrics
 export const analytics = pgTable("analytics", {

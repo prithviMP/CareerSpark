@@ -89,6 +89,8 @@ Preferred communication style: Simple, everyday language.
 - `personas`: AI persona definitions with writing style JSON
 - `posts`: Generated content with status tracking (draft/scheduled/published/failed), variations, and LinkedIn post IDs
 - `analytics`: Engagement metrics per post (views, likes, comments, shares, engagement rate)
+- `resumes`: Base resume per user (parsedData JSON, selectedTemplate, originalText)
+- `tailored_resumes`: AI-tailored versions per job description (linked to base resume)
 
 **Data Patterns**
 - JSONB columns for flexible, schema-less data (writing styles, post variations)
@@ -133,6 +135,22 @@ Preferred communication style: Simple, everyday language.
 - Frontend: Designed for Vercel/Netlify deployment
 - Backend: Configured for Railway or AWS ECS
 - Database: Neon serverless PostgreSQL
+
+## Recent Changes (April 2026)
+
+### AI Resume Builder (April 9, 2026)
+- **New Feature**: Added a full Resume Builder accessible via the sidebar ("Resume Builder" link)
+- **3-Step Workflow**: Upload → Template → Edit & Export
+  - Step 1: Upload PDF (via multer + pdf-parse) or paste raw text; AI (GPT-4o) parses into structured JSON
+  - Step 2: Visual template picker with 3 professionally designed templates (Classic, Modern, Minimal)
+  - Step 3: Split-panel editor — left side structured section editor, right side live HTML preview
+- **AI Chat/Tailoring Panel**: Collapsible AI assistant — paste a job description or free-text instruction; GPT-4o rewrites only the relevant sections (experience bullets, summary, skills)
+- **Diff Indicator**: Modified bullets highlighted in yellow with a "modified" badge; per-bullet revert control to restore originals
+- **Export**: PDF export (jsPDF) and DOCX export (docx package) — both apply template typography and spacing
+- **Database**: `resumes` and `tailored_resumes` tables added to schema and migrated
+- **Backend Endpoints**: POST /api/resume/parse-text, POST /api/resume/upload, GET /api/resume, PUT /api/resume, POST /api/resume/tailor, GET /api/resume/tailored, GET /api/resume/export/pdf, GET /api/resume/export/docx
+- **Templates**: Defined in `shared/resume-templates.ts` with fonts, colors, heading styles, and spacing used by both browser preview CSS and PDF/DOCX export
+- **Packages**: multer, pdf-parse, jspdf, docx, @types/multer, @types/pdf-parse
 
 ## Recent Changes (October 2025)
 
