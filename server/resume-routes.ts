@@ -11,36 +11,50 @@ import { Document, Packer, Paragraph, TextRun, BorderStyle } from "docx";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
-const FREE_MODELS = [
-  'meta-llama/llama-3.3-70b-instruct:free',
-  'google/gemma-3-27b-it:free',
-  'openai/gpt-oss-20b:free',
-];
-const FREE_MODEL = FREE_MODELS[0];
-
-function getOpenAI() {
-  return new OpenAI({
+const RESUME_MODEL_CONFIGS: Array<{ baseURL: string; apiKey: () => string | undefined; model: string }> = [
+  {
+    baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+    apiKey: () => process.env.GEMINI_API_KEY,
+    model: 'gemini-2.0-flash',
+  },
+  {
+    baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+    apiKey: () => process.env.GEMINI_API_KEY,
+    model: 'gemini-1.5-flash',
+  },
+  {
     baseURL: 'https://openrouter.ai/api/v1',
-    apiKey: process.env.OPENROUTER_API_KEY,
-  });
-}
+    apiKey: () => process.env.OPENROUTER_API_KEY,
+    model: 'meta-llama/llama-3.3-70b-instruct:free',
+  },
+  {
+    baseURL: 'https://openrouter.ai/api/v1',
+    apiKey: () => process.env.OPENROUTER_API_KEY,
+    model: 'openai/gpt-oss-20b:free',
+  },
+];
 
 async function openAIWithFallback(
   messages: { role: 'system' | 'user' | 'assistant'; content: string }[],
   opts: { temperature?: number; response_format?: { type: string } } = {}
 ): Promise<string> {
-  const client = getOpenAI();
   let lastError: any;
-  for (const model of FREE_MODELS) {
+  for (const cfg of RESUME_MODEL_CONFIGS) {
+    const apiKey = cfg.apiKey();
+    if (!apiKey) continue;
+    const client = new OpenAI({ baseURL: cfg.baseURL, apiKey });
     let delay = 5000;
     for (let attempt = 0; attempt <= 2; attempt++) {
       try {
         const res = await client.chat.completions.create({
-          model,
+          model: cfg.model,
           messages,
           temperature: opts.temperature ?? 0.3,
           ...(opts.response_format ? { response_format: opts.response_format as any } : {}),
         });
+        if (cfg !== RESUME_MODEL_CONFIGS[0] || attempt > 0) {
+          console.log(`[resume] succeeded with model: ${cfg.model}`);
+        }
         return res.choices[0]?.message?.content ?? '';
       } catch (err: any) {
         lastError = err;
@@ -52,7 +66,7 @@ async function openAIWithFallback(
             await new Promise(r => setTimeout(r, delay));
             delay = Math.min(delay * 2, 20000);
           } else {
-            console.log(`[resume] ${model} still failing, trying next model...`);
+            console.log(`[resume] ${cfg.model} still failing, trying next model...`);
           }
         } else {
           throw err;

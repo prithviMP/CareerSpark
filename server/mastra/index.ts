@@ -1,18 +1,28 @@
 import OpenAI from 'openai';
 
-// Free models tried in order — each goes through a different upstream provider
-const FREE_MODELS = [
-  'meta-llama/llama-3.3-70b-instruct:free',  // Venice
-  'google/gemma-3-27b-it:free',              // Google / different provider
-  'openai/gpt-oss-20b:free',                 // OpenInference
-];
-
-function getClient() {
-  return new OpenAI({
+// Models tried in order — Gemini first (fast, generous free tier), then OpenRouter fallbacks
+const MODEL_CONFIGS: Array<{ baseURL: string; apiKey: () => string | undefined; model: string }> = [
+  {
+    baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+    apiKey: () => process.env.GEMINI_API_KEY,
+    model: 'gemini-2.0-flash',
+  },
+  {
+    baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
+    apiKey: () => process.env.GEMINI_API_KEY,
+    model: 'gemini-1.5-flash',
+  },
+  {
     baseURL: 'https://openrouter.ai/api/v1',
-    apiKey: process.env.OPENROUTER_API_KEY,
-  });
-}
+    apiKey: () => process.env.OPENROUTER_API_KEY,
+    model: 'meta-llama/llama-3.3-70b-instruct:free',
+  },
+  {
+    baseURL: 'https://openrouter.ai/api/v1',
+    apiKey: () => process.env.OPENROUTER_API_KEY,
+    model: 'openai/gpt-oss-20b:free',
+  },
+];
 
 function stripMarkdown(text: string): string {
   return text
@@ -37,18 +47,22 @@ function isFallbackableError(err: any): boolean {
     || msg.includes('Provider returned error') || msg.includes('No endpoints found');
 }
 
-// Core AI call: tries each model in FREE_MODELS, up to 2 retries per model
+// Core AI call: tries each model config in sequence, up to 2 retries per model
 async function aiGenerate(systemPrompt: string, userPrompt: string): Promise<string> {
-  const client = getClient();
   const MAX_RETRIES_PER_MODEL = 2;
   let lastError: any;
 
-  for (const model of FREE_MODELS) {
+  for (const cfg of MODEL_CONFIGS) {
+    const apiKey = cfg.apiKey();
+    if (!apiKey) continue; // skip if key not configured
+
+    const client = new OpenAI({ baseURL: cfg.baseURL, apiKey });
     let delay = 5000;
+
     for (let attempt = 0; attempt <= MAX_RETRIES_PER_MODEL; attempt++) {
       try {
         const response = await client.chat.completions.create({
-          model,
+          model: cfg.model,
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user',   content: userPrompt   },
@@ -56,22 +70,21 @@ async function aiGenerate(systemPrompt: string, userPrompt: string): Promise<str
           temperature: 0.7,
         });
         const text = response.choices[0]?.message?.content ?? '';
-        if (attempt > 0 || model !== FREE_MODELS[0]) {
-          console.log(`AI generation succeeded with model: ${model}`);
+        if (attempt > 0 || cfg !== MODEL_CONFIGS[0]) {
+          console.log(`AI generation succeeded with model: ${cfg.model}`);
         }
         return text;
       } catch (err: any) {
         lastError = err;
         if (isFallbackableError(err)) {
           if (attempt < MAX_RETRIES_PER_MODEL) {
-            console.log(`[${model}] Rate limit, retrying in ${delay / 1000}s (attempt ${attempt + 1}/${MAX_RETRIES_PER_MODEL})...`);
+            console.log(`[${cfg.model}] Rate limit, retrying in ${delay / 1000}s (attempt ${attempt + 1}/${MAX_RETRIES_PER_MODEL})...`);
             await new Promise(r => setTimeout(r, delay));
             delay = Math.min(delay * 2, 20000);
           } else {
-            console.log(`[${model}] Still rate-limited after ${MAX_RETRIES_PER_MODEL} retries, trying next model...`);
+            console.log(`[${cfg.model}] Still failing after ${MAX_RETRIES_PER_MODEL} retries, trying next model...`);
           }
         } else {
-          // Non-rate-limit error — throw immediately
           throw err;
         }
       }
