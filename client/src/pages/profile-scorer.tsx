@@ -135,6 +135,15 @@ function AlignmentBadge({ flag }: { flag: AlignmentFlag }) {
   );
 }
 
+function dimensionToSection(dimension: string): string | null {
+  const d = dimension.toLowerCase();
+  if (d.includes("experience") || d.includes("ats") || d.includes("content") || d.includes("impact")) return "experience";
+  if (d.includes("summary") || d.includes("contact") || d.includes("completeness") || d.includes("formatting")) return "contact";
+  if (d.includes("skill")) return "skills";
+  if (d.includes("education")) return "education";
+  return "experience";
+}
+
 function RecommendationCard({ rec, index }: { rec: Recommendation; index: number }) {
   const [, setLocation] = useLocation();
   const priorityCfg = {
@@ -145,6 +154,11 @@ function RecommendationCard({ rec, index }: { rec: Recommendation; index: number
 
   const assetLabel = rec.asset === "resume" ? "Resume" : rec.asset === "linkedin" ? "LinkedIn" : "Both";
   const assetColor = rec.asset === "resume" ? "bg-blue-100 text-blue-700" : rec.asset === "linkedin" ? "bg-sky-100 text-sky-700" : "bg-purple-100 text-purple-700";
+
+  const handleApplyToResume = () => {
+    const section = dimensionToSection(rec.dimension);
+    setLocation(section ? `/resume?section=${section}` : "/resume");
+  };
 
   return (
     <div
@@ -160,12 +174,12 @@ function RecommendationCard({ rec, index }: { rec: Recommendation; index: number
           <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${assetColor}`}>{assetLabel}</span>
           <span className="text-xs text-muted-foreground">{rec.dimension}</span>
         </div>
-        {rec.asset === "resume" && (
+        {(rec.asset === "resume" || rec.asset === "both") && (
           <Button
             size="sm"
             variant="outline"
             className="h-7 text-xs shrink-0"
-            onClick={() => setLocation("/resume")}
+            onClick={handleApplyToResume}
             data-testid={`button-apply-resume-${index}`}
           >
             <ExternalLink className="h-3 w-3 mr-1" />
@@ -404,7 +418,8 @@ export default function ProfileScorer() {
     if (file) handleFile(file);
   }, []);
 
-  const canAnalyze = resumeText.trim().length > 50 && linkedinText.trim().length > 50;
+  const wordCount = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
+  const canAnalyze = wordCount(resumeText) >= 50 && wordCount(linkedinText) >= 50;
 
   if (view === "results" && result) {
     return (

@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -1108,11 +1109,12 @@ function FloatingChat({
 }
 
 
-function EditorStep({ resumeData, setResumeData, templateId, onSaveNamed }: {
+function EditorStep({ resumeData, setResumeData, templateId, onSaveNamed, focusSection }: {
   resumeData: ParsedResume;
   setResumeData: (d: ParsedResume) => void;
   templateId: string;
   onSaveNamed: (name: string) => Promise<void>;
+  focusSection?: string | null;
 }) {
   const [openSections, setOpenSections] = useState({
     contact: true,
@@ -1120,6 +1122,18 @@ function EditorStep({ resumeData, setResumeData, templateId, onSaveNamed }: {
     skills: true,
     education: false,
   });
+
+  useEffect(() => {
+    if (!focusSection) return;
+    const key = focusSection as keyof typeof openSections;
+    if (key in openSections) {
+      setOpenSections((p) => ({ ...p, [key]: true }));
+      setTimeout(() => {
+        const el = document.querySelector(`[data-testid="toggle-section-${key}"]`);
+        el?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 150);
+    }
+  }, [focusSection]);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatInstruction, setChatInstruction] = useState("");
   const [tailorPending, setTailorPending] = useState(false);
@@ -1892,6 +1906,7 @@ function EditorStep({ resumeData, setResumeData, templateId, onSaveNamed }: {
 
 
 export default function ResumeBuilder() {
+  const search = useSearch();
   const [view, setView] = useState<View>("home");
   const [step, setStep] = useState<Step>(1);
   const [resumeData, setResumeData] = useState<ParsedResume | null>(null);
@@ -2176,6 +2191,7 @@ export default function ResumeBuilder() {
             setResumeData={setResumeData}
             templateId={templateId}
             onSaveNamed={async (name) => { await saveNamedMutation.mutateAsync(name); }}
+            focusSection={new URLSearchParams(search).get("section")}
           />
         )}
       </div>
