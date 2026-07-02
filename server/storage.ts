@@ -15,6 +15,8 @@ import {
   type InsertResume,
   type TailoredResume,
   type InsertTailoredResume,
+  type ProfileScore,
+  type InsertProfileScore,
   users,
   personas,
   posts,
@@ -22,6 +24,7 @@ import {
   contentIdeas,
   resumes,
   tailoredResumes,
+  profileScores,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -67,6 +70,10 @@ export interface IStorage {
   deleteResume(id: string): Promise<void>;
   createTailoredResume(data: InsertTailoredResume): Promise<TailoredResume>;
   getLatestTailoredResume(resumeId: string): Promise<TailoredResume | undefined>;
+
+  // Profile Score methods
+  createProfileScore(data: InsertProfileScore): Promise<ProfileScore>;
+  listProfileScores(userId: string): Promise<ProfileScore[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -287,6 +294,21 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(tailoredResumes.createdAt))
       .limit(1);
     return result[0];
+  }
+
+  // Profile Score methods
+  async createProfileScore(data: InsertProfileScore): Promise<ProfileScore> {
+    const result = await db.insert(profileScores).values(data).returning();
+    return result[0];
+  }
+
+  async listProfileScores(userId: string): Promise<ProfileScore[]> {
+    return db
+      .select()
+      .from(profileScores)
+      .where(eq(profileScores.userId, userId))
+      .orderBy(desc(profileScores.createdAt))
+      .limit(20);
   }
 }
 

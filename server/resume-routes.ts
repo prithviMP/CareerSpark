@@ -1294,4 +1294,113 @@ Rules: Always ask for confirmation before applying. Be conversational and specif
       res.status(500).json({ error: message });
     }
   });
+
+  // ─── PROFILE SCORER ───────────────────────────────────────────────────────
+  app.post('/api/score-profile', async (req, res) => {
+    try {
+      const { resumeText, linkedinText } = req.body;
+      if (!resumeText || !linkedinText) {
+        return res.status(400).json({ error: 'resumeText and linkedinText are required' });
+      }
+
+      const userId = await getAppUserId();
+
+      const systemPrompt = `You are a world-class career coach and recruiter with 20+ years of experience reviewing resumes and LinkedIn profiles. 
+
+Evaluate the provided resume and LinkedIn profile text using the following research-backed scoring matrix and return ONLY valid JSON — no markdown, no explanation outside the JSON.
+
+RESUME SCORING (100 points total across 5 dimensions):
+- atsCompatibility (max 25): Keyword density, standard section headers, no tables/graphics signal, format parsability
+- contentQuality (max 25): Quantified achievements, strong action verbs, specificity over generic duties
+- completeness (max 20): All core sections present (Contact, Summary, Experience, Skills, Education)
+- formattingClarity (max 15): Appropriate length (1-2 pages), consistent dates, readable structure
+- impactRelevance (max 15): Recency of roles, career progression narrative, industry alignment
+
+LINKEDIN SCORING (100 points total across 5 dimensions):
+- profileCompleteness (max 25): Photo mention, headline, about, experience, education, skills, recommendations
+- headlineStrength (max 20): Value proposition beyond job title, searchable keywords, niche clarity
+- aboutSummary (max 20): Story-driven narrative, target role keywords, call-to-action present
+- experienceQuality (max 20): Achievement bullets not just duties, metrics, consistent with resume
+- socialProof (max 15): Recommendations, skills endorsements, post frequency signals
+
+ALIGNMENT CHECK: Compare both documents for consistency.
+
+Return this exact JSON structure:
+{
+  "resumeScore": <number 0-100>,
+  "linkedinScore": <number 0-100>,
+  "resumeBreakdown": {
+    "atsCompatibility": <0-25>,
+    "contentQuality": <0-25>,
+    "completeness": <0-20>,
+    "formattingClarity": <0-15>,
+    "impactRelevance": <0-15>,
+    "notes": {
+      "atsCompatibility": "<one sentence observation>",
+      "contentQuality": "<one sentence observation>",
+      "completeness": "<one sentence observation>",
+      "formattingClarity": "<one sentence observation>",
+      "impactRelevance": "<one sentence observation>"
+    }
+  },
+  "linkedinBreakdown": {
+    "profileCompleteness": <0-25>,
+    "headlineStrength": <0-20>,
+    "aboutSummary": <0-20>,
+    "experienceQuality": <0-20>,
+    "socialProof": <0-15>,
+    "notes": {
+      "profileCompleteness": "<one sentence observation>",
+      "headlineStrength": "<one sentence observation>",
+      "aboutSummary": "<one sentence observation>",
+      "experienceQuality": "<one sentence observation>",
+      "socialProof": "<one sentence observation>"
+    }
+  },
+  "alignmentFlags": [
+    { "type": "<e.g. Job Titles, Skills, Career Narrative>", "status": "consistent" | "inconsistent" | "missing", "detail": "<one sentence>" }
+  ],
+  "recommendations": [
+    { "asset": "resume" | "linkedin" | "both", "dimension": "<dimension name>", "priority": "high" | "medium" | "low", "action": "<specific, actionable one-sentence improvement>" }
+  ]
+}
+
+Generate 6-10 recommendations sorted by priority (high first). Be specific and actionable — not generic advice.`;
+
+      const raw = await openAIWithFallback([
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: `RESUME:\n${resumeText}\n\n---\n\nLINKEDIN PROFILE:\n${linkedinText}` },
+      ], { temperature: 0.2 });
+
+      const cleaned = raw.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      const parsed = JSON.parse(cleaned);
+
+      const score = await storage.createProfileScore({
+        userId,
+        resumeScore: parsed.resumeScore,
+        linkedinScore: parsed.linkedinScore,
+        resumeBreakdown: parsed.resumeBreakdown,
+        linkedinBreakdown: parsed.linkedinBreakdown,
+        alignmentFlags: parsed.alignmentFlags,
+        recommendations: parsed.recommendations,
+      });
+
+      res.json(score);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      console.error('Score profile error:', message);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  app.get('/api/score-profile/history', async (_req, res) => {
+    try {
+      const userId = await getAppUserId();
+      const history = await storage.listProfileScores(userId);
+      res.json(history);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      res.status(500).json({ error: message });
+    }
+  });
 }

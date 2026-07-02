@@ -1,4 +1,4 @@
-import { Home, Users, Sparkles, Zap, Calendar, BarChart3, Settings, FileText } from "lucide-react";
+import { Home, Users, Sparkles, Zap, Calendar, BarChart3, Settings, FileText, Target } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -29,6 +29,7 @@ const menuItems = [
   { title: "Posts", url: "/posts", icon: Calendar },
   { title: "Analytics", url: "/analytics", icon: BarChart3 },
   { title: "Resume Builder", url: "/resume", icon: FileText },
+  { title: "Profile Scorer", url: "/score", icon: Target },
 ];
 
 export function AppSidebar() {

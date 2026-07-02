@@ -18,6 +18,7 @@ import Posts from "@/pages/posts";
 import Analytics from "@/pages/analytics";
 import Settings from "@/pages/settings";
 import ResumeBuilder from "@/pages/resume-builder";
+import ProfileScorer from "@/pages/profile-scorer";
 import NotFound from "@/pages/not-found";
 
 const pageTitles: Record<string, string> = {
@@ -30,6 +31,7 @@ const pageTitles: Record<string, string> = {
   "/analytics": "Analytics",
   "/settings": "Settings",
   "/resume": "Resume Builder",
+  "/score": "Profile Scorer",
 };
 
 function AppHeader() {
@@ -73,6 +75,7 @@ function Router() {
       <Route path="/analytics" component={Analytics} />
       <Route path="/settings" component={Settings} />
       <Route path="/resume" component={ResumeBuilder} />
+      <Route path="/score" component={ProfileScorer} />
       <Route component={NotFound} />
     </Switch>
   );

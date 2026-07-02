@@ -188,3 +188,56 @@ export const insertContentIdeaSchema = createInsertSchema(contentIdeas).omit({
 
 export type InsertContentIdea = z.infer<typeof insertContentIdeaSchema>;
 export type ContentIdea = typeof contentIdeas.$inferSelect;
+
+// Profile Scores table - Resume + LinkedIn scoring results
+export const profileScores = pgTable("profile_scores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  resumeScore: integer("resume_score").notNull(),
+  linkedinScore: integer("linkedin_score").notNull(),
+  resumeBreakdown: jsonb("resume_breakdown").notNull(),
+  linkedinBreakdown: jsonb("linkedin_breakdown").notNull(),
+  alignmentFlags: jsonb("alignment_flags").notNull(),
+  recommendations: jsonb("recommendations").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertProfileScoreSchema = createInsertSchema(profileScores).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertProfileScore = z.infer<typeof insertProfileScoreSchema>;
+export type ProfileScore = typeof profileScores.$inferSelect;
+
+// Scoring dimension types
+export interface ResumeBreakdown {
+  atsCompatibility: number;
+  contentQuality: number;
+  completeness: number;
+  formattingClarity: number;
+  impactRelevance: number;
+  notes: Record<string, string>;
+}
+
+export interface LinkedInBreakdown {
+  profileCompleteness: number;
+  headlineStrength: number;
+  aboutSummary: number;
+  experienceQuality: number;
+  socialProof: number;
+  notes: Record<string, string>;
+}
+
+export interface AlignmentFlag {
+  type: string;
+  status: 'consistent' | 'inconsistent' | 'missing';
+  detail: string;
+}
+
+export interface Recommendation {
+  asset: 'resume' | 'linkedin' | 'both';
+  dimension: string;
+  priority: 'high' | 'medium' | 'low';
+  action: string;
+}
