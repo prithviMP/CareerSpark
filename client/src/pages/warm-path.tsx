@@ -2,6 +2,17 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { AlertTriangle, Copy, ExternalLink, Loader2, RefreshCw, Send, ShieldCheck, Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -233,7 +244,7 @@ export default function WarmPath() {
     () => contacts.filter((contact) => isSentToday(contact.sentAt)).length,
     [contacts],
   );
-  const capExceeded = !!campaign && sentToday > campaign.dailyCap;
+  const capExceeded = !!campaign && sentToday >= campaign.dailyCap;
 
   const createCampaign = (event: React.FormEvent) => {
     event.preventDefault();
@@ -374,16 +385,36 @@ export default function WarmPath() {
             >
               {campaign.status === "archived" ? "Unarchive" : "Archive"}
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="text-destructive"
-              disabled={campaignDeleteMutation.isPending}
-              onClick={() => campaignDeleteMutation.mutate()}
-            >
-              <Trash2 className="h-4 w-4 mr-1" />
-              Delete
-            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive"
+                  disabled={campaignDeleteMutation.isPending}
+                >
+                  <Trash2 className="h-4 w-4 mr-1" />
+                  Delete
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete this campaign?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This permanently deletes the campaign and all of its contacts. This action cannot be undone.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                    onClick={() => campaignDeleteMutation.mutate()}
+                  >
+                    Delete campaign
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
 
           <div className="grid lg:grid-cols-[1fr_320px] gap-6">

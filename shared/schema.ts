@@ -269,7 +269,6 @@ export const insertOutreachContactSchema = createInsertSchema(outreachContacts).
 export type InsertOutreachContact = z.infer<typeof insertOutreachContactSchema>;
 export type OutreachContact = typeof outreachContacts.$inferSelect;
 
-// Scoring dimension types
 export interface WarmPathStrategy {
   priorityCategories: Array<{ category: string; why: string }>;
   discoverySuggestions: string[];
@@ -293,6 +292,7 @@ export interface WarmPathDraft {
   fallbackUsed?: boolean;
 }
 
+// Scoring dimension types
 export interface ResumeBreakdown {
   atsCompatibility: number;
   contentQuality: number;

@@ -45,13 +45,18 @@ const contactPatch = z.object({
 });
 
 function normalizeProfileUrl(value: string): string | null {
-  const trimmed = value.trim().replace(/[).]+$/, "");
-  if (!/^(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[\w-]+\/?$/i.test(trimmed)) {
+  const trimmed = value
+    .trim()
+    .replace(/[).]+$/, "")
+    .split(/[?#]/, 1)[0]
+    .replace(/\/+$/, "");
+  const match = trimmed.match(
+    /^(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/([\w-]+)$/i,
+  );
+  if (!match) {
     return null;
   }
-  return trimmed.startsWith("http")
-    ? trimmed
-    : `https://${trimmed}`;
+  return `https://www.linkedin.com/in/${match[1]}`;
 }
 
 function parseContacts(text: string): z.infer<typeof contactInput>[] {
