@@ -329,7 +329,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async listOutreachCampaigns(userId: string): Promise<OutreachCampaign[]> {
-    return db.select().from(outreachCampaigns).where(eq(outreachCampaigns.userId, userId)).orderBy(desc(outreachCampaigns.updatedAt));
+    return db
+      .select()
+      .from(outreachCampaigns)
+      .where(eq(outreachCampaigns.userId, userId))
+      .orderBy(desc(outreachCampaigns.updatedAt));
   }
 
   async getOutreachCampaign(id: string): Promise<OutreachCampaign | undefined> {
@@ -343,7 +347,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateOutreachCampaign(id: string, updates: Partial<OutreachCampaign>): Promise<OutreachCampaign | undefined> {
-    const result = await db.update(outreachCampaigns).set({ ...updates, updatedAt: new Date() }).where(eq(outreachCampaigns.id, id)).returning();
+    const result = await db
+      .update(outreachCampaigns)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(outreachCampaigns.id, id))
+      .returning();
     return result[0];
   }
 
@@ -353,7 +361,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async listOutreachContacts(campaignId: string): Promise<OutreachContact[]> {
-    return db.select().from(outreachContacts).where(eq(outreachContacts.campaignId, campaignId)).orderBy(desc(outreachContacts.priorityScore), desc(outreachContacts.createdAt));
+    return db
+      .select()
+      .from(outreachContacts)
+      .where(eq(outreachContacts.campaignId, campaignId))
+      .orderBy(desc(outreachContacts.priorityScore), desc(outreachContacts.createdAt));
   }
 
   async createOutreachContacts(data: InsertOutreachContact[]): Promise<OutreachContact[]> {
@@ -367,7 +379,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateOutreachContact(id: string, updates: Partial<OutreachContact>): Promise<OutreachContact | undefined> {
-    const result = await db.update(outreachContacts).set({ ...updates, updatedAt: new Date() }).where(eq(outreachContacts.id, id)).returning();
+    const result = await db
+      .update(outreachContacts)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(outreachContacts.id, id))
+      .returning();
     return result[0];
   }
 

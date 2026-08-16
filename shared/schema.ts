@@ -225,7 +225,9 @@ export const outreachCampaigns = pgTable("outreach_campaigns", {
 });
 
 export const insertOutreachCampaignSchema = createInsertSchema(outreachCampaigns).omit({
-  id: true, createdAt: true, updatedAt: true,
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 }).extend({
   dailyCap: z.number().int().min(1).max(100).default(15),
   status: z.enum(["active", "archived"]).default("active"),
@@ -254,9 +256,13 @@ export const outreachContacts = pgTable("outreach_contacts", {
 });
 
 export const insertOutreachContactSchema = createInsertSchema(outreachContacts).omit({
-  id: true, createdAt: true, updatedAt: true,
+  id: true,
+  createdAt: true,
+  updatedAt: true,
 }).extend({
-  roleCategory: z.enum(["recruiter", "hiring_manager", "peer", "alumni", "community", "unknown"]).default("unknown"),
+  roleCategory: z
+    .enum(["recruiter", "hiring_manager", "peer", "alumni", "community", "unknown"])
+    .default("unknown"),
   status: z.enum(["suggested", "queued", "sent", "accepted", "replied", "declined", "skipped"]).default("suggested"),
   draftNote: z.string().max(300).nullable().optional(),
 });
@@ -264,6 +270,29 @@ export type InsertOutreachContact = z.infer<typeof insertOutreachContactSchema>;
 export type OutreachContact = typeof outreachContacts.$inferSelect;
 
 // Scoring dimension types
+export interface WarmPathStrategy {
+  priorityCategories: Array<{ category: string; why: string }>;
+  discoverySuggestions: string[];
+  talkingPoints: string[];
+  weeklyCadence: string;
+  inboundContentThemes: string[];
+  fallbackUsed?: boolean;
+}
+
+export interface WarmPathPrioritization {
+  id: string;
+  roleCategory: string;
+  priorityScore: number;
+  priorityReason: string;
+  relationshipBasis: string | null;
+}
+
+export interface WarmPathDraft {
+  note: string;
+  message: string;
+  fallbackUsed?: boolean;
+}
+
 export interface ResumeBreakdown {
   atsCompatibility: number;
   contentQuality: number;
