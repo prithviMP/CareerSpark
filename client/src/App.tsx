@@ -19,6 +19,7 @@ import Analytics from "@/pages/analytics";
 import Settings from "@/pages/settings";
 import ResumeBuilder from "@/pages/resume-builder";
 import ProfileScorer from "@/pages/profile-scorer";
+import WarmPath from "@/pages/warm-path";
 import NotFound from "@/pages/not-found";
 
 const pageTitles: Record<string, string> = {
@@ -32,6 +33,7 @@ const pageTitles: Record<string, string> = {
   "/settings": "Settings",
   "/resume": "Resume Builder",
   "/score": "Profile Scorer",
+  "/warm-path": "Warm Paths",
 };
 
 function AppHeader() {
@@ -76,6 +78,7 @@ function Router() {
       <Route path="/settings" component={Settings} />
       <Route path="/resume" component={ResumeBuilder} />
       <Route path="/score" component={ProfileScorer} />
+      <Route path="/warm-path" component={WarmPath} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -11,7 +11,6 @@ export default function ContentGeneratorExample() {
     <div className="p-6 bg-background">
       <ContentGenerator 
         personas={mockPersonas}
-        onGenerate={(topic, personaId) => console.log('Generate', topic, personaId)}
       />
     </div>
   );

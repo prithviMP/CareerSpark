@@ -44,7 +44,7 @@ const MODEL_CONFIGS: Array<{ baseURL: string; apiKey: () => string | undefined; 
   },
 ];
 
-function stripMarkdown(text: string): string {
+export function stripMarkdown(text: string): string {
   return text
     .replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
@@ -68,7 +68,7 @@ function isFallbackableError(err: any): boolean {
 }
 
 // Core AI call: tries each model config in sequence, up to 2 retries per model
-async function aiGenerate(systemPrompt: string, userPrompt: string): Promise<string> {
+export async function aiGenerate(systemPrompt: string, userPrompt: string): Promise<string> {
   const MAX_RETRIES_PER_MODEL = 2;
   let lastError: any;
 

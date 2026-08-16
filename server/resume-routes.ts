@@ -94,7 +94,7 @@ async function openAIWithFallback(
 }
 
 // User context helper (demo-user pattern matching rest of codebase)
-async function getAppUserId(): Promise<string> {
+export async function getAppUserId(): Promise<string> {
   let user = await storage.getUserByUsername('demo_user');
   if (!user) {
     user = await storage.createUser({ username: 'demo_user', password: 'demo' });

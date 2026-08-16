@@ -13,7 +13,7 @@ const stateStore = new Map<string, OAuthState>();
 // Clean up expired states (older than 10 minutes)
 setInterval(() => {
   const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-  for (const [key, value] of stateStore.entries()) {
+  for (const [key, value] of Array.from(stateStore.entries())) {
     if (value.createdAt < tenMinutesAgo) {
       stateStore.delete(key);
     }

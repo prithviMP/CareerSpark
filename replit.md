@@ -257,3 +257,8 @@ Preferred communication style: Simple, everyday language.
 - Server-side state verification with 10-minute TTL and single-use consumption
 - Stale token cleanup on refresh failures
 - Proper error handling throughout OAuth and publishing flows
+
+### Warm Path Agent
+- The Warm Path flow accepts only contacts the user pastes or enters, then plans ethical discovery angles, prioritizes supplied contacts, and drafts grounded notes.
+- CareerSpark never scrapes for people, sends LinkedIn invites/messages, or uses browser automation. Users review, edit, copy, open profiles, and send manually.
+- Daily caps are guidance (15 by default) to encourage thoughtful outreach and reduce LinkedIn account-restriction risk.

@@ -93,7 +93,7 @@ export function PersonaCreationWizard({ open, onOpenChange, onComplete }: Person
         profileUrl: linkedinUrl,
       });
 
-      const { posts, profileName, totalPosts } = response;
+      const { posts, profileName, totalPosts } = await response.json();
 
       // Auto-fill persona name if empty
       if (!personaName && profileName) {
