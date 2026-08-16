@@ -210,6 +210,88 @@ export const insertProfileScoreSchema = createInsertSchema(profileScores).omit({
 export type InsertProfileScore = z.infer<typeof insertProfileScoreSchema>;
 export type ProfileScore = typeof profileScores.$inferSelect;
 
+export const outreachCampaigns = pgTable("outreach_campaigns", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  targetCompany: text("target_company").notNull(),
+  targetRole: text("target_role").notNull(),
+  location: text("location").notNull(),
+  jobDescription: text("job_description"),
+  dailyCap: integer("daily_cap").notNull().default(15),
+  status: text("status").notNull().default("active"),
+  strategy: jsonb("strategy"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertOutreachCampaignSchema = createInsertSchema(outreachCampaigns).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  dailyCap: z.number().int().min(1).max(100).default(15),
+  status: z.enum(["active", "archived"]).default("active"),
+});
+export type InsertOutreachCampaign = z.infer<typeof insertOutreachCampaignSchema>;
+export type OutreachCampaign = typeof outreachCampaigns.$inferSelect;
+
+export const outreachContacts = pgTable("outreach_contacts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  campaignId: varchar("campaign_id").notNull().references(() => outreachCampaigns.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  headline: text("headline"),
+  company: text("company"),
+  profileUrl: text("profile_url"),
+  roleCategory: text("role_category").notNull().default("unknown"),
+  relationshipBasis: text("relationship_basis"),
+  priorityScore: integer("priority_score").notNull().default(0),
+  priorityReason: text("priority_reason"),
+  status: text("status").notNull().default("suggested"),
+  draftNote: text("draft_note"),
+  draftMessage: text("draft_message"),
+  notes: text("notes"),
+  sentAt: timestamp("sent_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertOutreachContactSchema = createInsertSchema(outreachContacts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  roleCategory: z
+    .enum(["recruiter", "hiring_manager", "peer", "alumni", "community", "unknown"])
+    .default("unknown"),
+  status: z.enum(["suggested", "queued", "sent", "accepted", "replied", "declined", "skipped"]).default("suggested"),
+  draftNote: z.string().max(300).nullable().optional(),
+});
+export type InsertOutreachContact = z.infer<typeof insertOutreachContactSchema>;
+export type OutreachContact = typeof outreachContacts.$inferSelect;
+
+export interface WarmPathStrategy {
+  priorityCategories: Array<{ category: string; why: string }>;
+  discoverySuggestions: string[];
+  talkingPoints: string[];
+  weeklyCadence: string;
+  inboundContentThemes: string[];
+  fallbackUsed?: boolean;
+}
+
+export interface WarmPathPrioritization {
+  id: string;
+  roleCategory: string;
+  priorityScore: number;
+  priorityReason: string;
+  relationshipBasis: string | null;
+}
+
+export interface WarmPathDraft {
+  note: string;
+  message: string;
+  fallbackUsed?: boolean;
+}
+
 // Scoring dimension types
 export interface ResumeBreakdown {
   atsCompatibility: number;

@@ -15,6 +15,13 @@
       "when": 1782993311350,
       "tag": "0001_typical_leo",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1786895117478,
+      "tag": "0002_harsh_albert_cleary",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,10 @@ import {
   type InsertTailoredResume,
   type ProfileScore,
   type InsertProfileScore,
+  type OutreachCampaign,
+  type InsertOutreachCampaign,
+  type OutreachContact,
+  type InsertOutreachContact,
   users,
   personas,
   posts,
@@ -25,6 +29,8 @@ import {
   resumes,
   tailoredResumes,
   profileScores,
+  outreachCampaigns,
+  outreachContacts,
 } from "@shared/schema";
 
 export interface IStorage {
@@ -74,6 +80,17 @@ export interface IStorage {
   // Profile Score methods
   createProfileScore(data: InsertProfileScore): Promise<ProfileScore>;
   listProfileScores(userId: string): Promise<ProfileScore[]>;
+
+  listOutreachCampaigns(userId: string): Promise<OutreachCampaign[]>;
+  getOutreachCampaign(id: string): Promise<OutreachCampaign | undefined>;
+  createOutreachCampaign(data: InsertOutreachCampaign): Promise<OutreachCampaign>;
+  updateOutreachCampaign(id: string, updates: Partial<OutreachCampaign>): Promise<OutreachCampaign | undefined>;
+  deleteOutreachCampaign(id: string): Promise<boolean>;
+  listOutreachContacts(campaignId: string): Promise<OutreachContact[]>;
+  createOutreachContacts(data: InsertOutreachContact[]): Promise<OutreachContact[]>;
+  getOutreachContact(id: string): Promise<OutreachContact | undefined>;
+  updateOutreachContact(id: string, updates: Partial<OutreachContact>): Promise<OutreachContact | undefined>;
+  deleteOutreachContact(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -309,6 +326,70 @@ export class DatabaseStorage implements IStorage {
       .where(eq(profileScores.userId, userId))
       .orderBy(desc(profileScores.createdAt))
       .limit(20);
+  }
+
+  async listOutreachCampaigns(userId: string): Promise<OutreachCampaign[]> {
+    return db
+      .select()
+      .from(outreachCampaigns)
+      .where(eq(outreachCampaigns.userId, userId))
+      .orderBy(desc(outreachCampaigns.updatedAt));
+  }
+
+  async getOutreachCampaign(id: string): Promise<OutreachCampaign | undefined> {
+    const result = await db.select().from(outreachCampaigns).where(eq(outreachCampaigns.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createOutreachCampaign(data: InsertOutreachCampaign): Promise<OutreachCampaign> {
+    const result = await db.insert(outreachCampaigns).values(data).returning();
+    return result[0];
+  }
+
+  async updateOutreachCampaign(id: string, updates: Partial<OutreachCampaign>): Promise<OutreachCampaign | undefined> {
+    const result = await db
+      .update(outreachCampaigns)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(outreachCampaigns.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteOutreachCampaign(id: string): Promise<boolean> {
+    const result = await db.delete(outreachCampaigns).where(eq(outreachCampaigns.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async listOutreachContacts(campaignId: string): Promise<OutreachContact[]> {
+    return db
+      .select()
+      .from(outreachContacts)
+      .where(eq(outreachContacts.campaignId, campaignId))
+      .orderBy(desc(outreachContacts.priorityScore), desc(outreachContacts.createdAt));
+  }
+
+  async createOutreachContacts(data: InsertOutreachContact[]): Promise<OutreachContact[]> {
+    if (!data.length) return [];
+    return db.insert(outreachContacts).values(data).returning();
+  }
+
+  async getOutreachContact(id: string): Promise<OutreachContact | undefined> {
+    const result = await db.select().from(outreachContacts).where(eq(outreachContacts.id, id)).limit(1);
+    return result[0];
+  }
+
+  async updateOutreachContact(id: string, updates: Partial<OutreachContact>): Promise<OutreachContact | undefined> {
+    const result = await db
+      .update(outreachContacts)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(outreachContacts.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteOutreachContact(id: string): Promise<boolean> {
+    const result = await db.delete(outreachContacts).where(eq(outreachContacts.id, id)).returning();
+    return result.length > 0;
   }
 }
 
